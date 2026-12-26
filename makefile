@@ -9,7 +9,7 @@
 #   make clean       remove build
 
 CC = gcc
-CFLAGS = -g
+CFLAGS = -O2 -g
 WARNINGS = -Wall -Wextra -Wpedantic
 LDLIBS = -lncurses
 BUILD = build
@@ -43,16 +43,18 @@ $(BUILD)/threads/%.o: $(THREADS_DIR)/%.c
 
 -include $(PROCESSES_OBJ:.o=.d) $(THREADS_OBJ:.o=.d)
 
-# Each sanitizer is a full build in its own directory.
+# Each sanitizer is a full build in its own directory. -O1 keeps the stack traces readable.
+SANITIZER_CFLAGS = -O1 -g -fno-omit-frame-pointer
+
 asan:
-	$(MAKE) all BUILD=$(BUILD)/asan CFLAGS="$(CFLAGS) -fno-omit-frame-pointer -fsanitize=address -fsanitize-recover=address"
+	$(MAKE) all BUILD=$(BUILD)/asan CFLAGS="$(SANITIZER_CFLAGS) -fsanitize=address -fsanitize-recover=address"
 
 # bounds-strict also checks the arrays inside a structure.
 ubsan:
-	$(MAKE) all BUILD=$(BUILD)/ubsan CFLAGS="$(CFLAGS) -fno-omit-frame-pointer -fsanitize=undefined -fsanitize=bounds-strict"
+	$(MAKE) all BUILD=$(BUILD)/ubsan CFLAGS="$(SANITIZER_CFLAGS) -fsanitize=undefined -fsanitize=bounds-strict"
 
 tsan:
-	$(MAKE) threads BUILD=$(BUILD)/tsan CFLAGS="$(CFLAGS) -fno-omit-frame-pointer -fsanitize=thread"
+	$(MAKE) threads BUILD=$(BUILD)/tsan CFLAGS="$(SANITIZER_CFLAGS) -fsanitize=thread"
 
 clean:
 	rm -rf build
