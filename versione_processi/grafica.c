@@ -253,17 +253,17 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
         colore=1;
       else 
         colore=4;
-        wattron(finestra,COLOR_PAIR(colore));
+      wattron(finestra,COLOR_PAIR(colore));
       if(colore==1)
         wattron(finestra, A_REVERSE);
             
-        mvwprintw(finestra, y, x,   "\\o o/");
-        mvwprintw(finestra, y+1, x, "(###)");
-        mvwprintw(finestra, y+2, x, "^   ^");
+      mvwprintw(finestra, y, x,   "\\o o/");
+      mvwprintw(finestra, y+1, x, "(###)");
+      mvwprintw(finestra, y+2, x, "^   ^");
 
       if(colore==1)
         wattroff(finestra, A_REVERSE);
-        wattroff(finestra,COLOR_PAIR(colore));
+      wattroff(finestra,COLOR_PAIR(colore));
       break;
 
     //STAMPA SPRITE COCCODRILLO BUONO RIVOLTO A DESTRA
@@ -309,13 +309,13 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
         colore=1;
       else 
         colore=4;
-        wattron(finestra,COLOR_PAIR(colore));
+      wattron(finestra,COLOR_PAIR(colore));
       if(colore==1)
         wattron(finestra, A_REVERSE);
-        mvwprintw(finestra, y, x, "o");
+      mvwprintw(finestra, y, x, "o");
       if(colore==1)
         wattroff(finestra, A_REVERSE);
-        wattroff(finestra,COLOR_PAIR(colore));
+      wattroff(finestra,COLOR_PAIR(colore));
       break;
 
     //STAMPA SPRITE PIANTA

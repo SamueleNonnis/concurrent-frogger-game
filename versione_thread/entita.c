@@ -91,6 +91,8 @@ static int leggiTasto(void) {
  */
 void* rana(void* arg) {
 
+    (void)arg;  /* unused: the signature is the one pthread_create wants */
+
     int tastoPremuto;                                                       //ID TASTO PREMUTO DALL'UTENTE
 
     proiettileAttivo[0]=false;                                              //SEGNALA CHE IL PROIETTILE DELLA RANA NON E' ATTIVO
@@ -278,6 +280,8 @@ void* proiettile(void* arg) {
  */
 void* timerManche(void* arg) {
 
+    (void)arg;  /* unused: the signature is the one pthread_create wants */
+
     while (playerInfo.tempoResiduo>0)                                       //CICLO FINO A QUANDO IL TEMPO E' MAGGIORE DI 0
     {
 
@@ -301,6 +305,8 @@ void* timerManche(void* arg) {
  * @param arg PRESENTE PER DEFAULT MA NON VIENE PASSATO NESSUN PARAMETRO
  */
 void* mancheControl(void* arg) {
+
+    (void)arg;  /* unused: the signature is the one pthread_create wants */
 
     struct posizione posizioni_entita[NUMERO_ENTITA];                       //STRUTTURA DATI PER MEMORIZZARE LE POSIZIONI DELLE ENTITA
 

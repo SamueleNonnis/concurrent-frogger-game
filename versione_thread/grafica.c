@@ -260,17 +260,17 @@ void stampaSprite(struct posizione entita){
         colore=1;
       else 
         colore=4;
-        wattron(gameBox,COLOR_PAIR(colore));
+      wattron(gameBox,COLOR_PAIR(colore));
       if(colore==1)
         wattron(gameBox, A_REVERSE);
           
-        mvwprintw(gameBox, y, x,   "\\o o/");
-        mvwprintw(gameBox, y+1, x, "(###)");
-        mvwprintw(gameBox, y+2, x, "^   ^");
+      mvwprintw(gameBox, y, x,   "\\o o/");
+      mvwprintw(gameBox, y+1, x, "(###)");
+      mvwprintw(gameBox, y+2, x, "^   ^");
 
       if(colore==1)
         wattroff(gameBox, A_REVERSE);
-        wattroff(gameBox,COLOR_PAIR(colore));
+      wattroff(gameBox,COLOR_PAIR(colore));
       break;
 
     //STAMPA SPRITE COCCODRILLO BUONO RIVOLTO A DESTRA
@@ -319,7 +319,7 @@ void stampaSprite(struct posizione entita){
       wattron(gameBox,COLOR_PAIR(colore));
       if(colore==1)
         wattron(gameBox, A_REVERSE);
-        mvwprintw(gameBox, y, x, "o");
+      mvwprintw(gameBox, y, x, "o");
       if(colore==1)
         wattroff(gameBox, A_REVERSE);
       wattroff(gameBox,COLOR_PAIR(colore));
