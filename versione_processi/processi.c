@@ -38,7 +38,9 @@ static void terminaSuSegnale(int segnale) {
 
   if (modoShellSalvato)
     (void)tcsetattr(STDIN_FILENO, TCSANOW, &modoShell);
-  (void)write(STDOUT_FILENO, SEQUENZE_USCITA, sizeof(SEQUENZE_USCITA) - 1);
+  /* At -O2 gcc warns about an ignored write even with a (void) cast. */
+  ssize_t written = write(STDOUT_FILENO, SEQUENZE_USCITA, sizeof(SEQUENZE_USCITA) - 1);
+  (void)written;
 
   /* 128 + segnale is the shell convention for "died because of this signal",
      and it says the exit was deliberate: the ncurses handler this one replaces
@@ -271,7 +273,8 @@ void gestoreProcessi(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameB
 			      break;
 
           //ASSEGNAZIONE PROCESSO COCCODRILLO 
-		      case 1 ... 8:
+		      case 1: case 2: case 3: case 4:
+		      case 5: case 6: case 7: case 8:
             chiudiPipe(fd_coordinate[0]);  //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
             chiudiPipe(fd_trasporto[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA
             chiudiPipe(fd_segnali[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
@@ -282,7 +285,7 @@ void gestoreProcessi(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameB
 			      break;  
 
           //ASSEGNAZIONE PROCESSO PIANTA
-		      case 9 ... 11:
+		      case 9: case 10: case 11:
             chiudiPipe(fd_coordinate[0]);  //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
             chiudiPipe(fd_segnali[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
             chiudiPipe(fd_trasporto[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA

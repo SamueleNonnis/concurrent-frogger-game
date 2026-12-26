@@ -304,7 +304,9 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
 
     //STAMPA SPRITE PROIETTILE
     case ID_PROIETTILE_RANA:
-    case ID_PROIETTILE_PIANTA_1 ... ID_PROIETTILE_PIANTA_3:
+    case ID_PROIETTILE_PIANTA_1:
+    case ID_PROIETTILE_PIANTA_2:
+    case ID_PROIETTILE_PIANTA_3:
       if(y>=35 || y<=10)
         colore=1;
       else 
@@ -319,7 +321,9 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       break;
 
     //STAMPA SPRITE PIANTA
-    case ID_PIANTA_1 ... ID_PIANTA_3:
+    case ID_PIANTA_1:
+    case ID_PIANTA_2:
+    case ID_PIANTA_3:
       wattron(finestra,COLOR_PAIR(1));
       wattron(finestra,A_REVERSE);
       mvwprintw(finestra, y, x, "  $  ");

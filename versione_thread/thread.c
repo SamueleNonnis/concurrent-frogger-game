@@ -26,7 +26,9 @@ static void terminaSuSegnale(int segnale) {
   /* No result is checked: the handler exits right after, whatever happens. */
   if (modoShellSalvato)
     (void)tcsetattr(STDIN_FILENO, TCSANOW, &modoShell);
-  (void)write(STDOUT_FILENO, SEQUENZE_USCITA, sizeof(SEQUENZE_USCITA) - 1);
+  /* At -O2 gcc warns about an ignored write even with a (void) cast. */
+  ssize_t written = write(STDOUT_FILENO, SEQUENZE_USCITA, sizeof(SEQUENZE_USCITA) - 1);
+  (void)written;
 
   /* 128 + segnale is the shell convention for "died because of this signal",
      and it says the exit was deliberate: the ncurses handler this one replaces
@@ -160,13 +162,14 @@ void gestoreThread() {
           break;
 
         //THREAD COCCODRILLI
-        case 1 ... 8:
+        case 1: case 2: case 3: case 4:
+        case 5: case 6: case 7: case 8:
           idFlusso[i-1]=i;
           terminaSeErrorePthread(pthread_create(&threads[i], NULL, coccodrillo, (void*)&idFlusso[i-1]), "ERRORE THREAD 'coccodrillo'");
           break;
 
         //THREAD PIANTE
-        case 9 ... 11:
+        case 9: case 10: case 11:
           idPianta[i-9]=i;
           terminaSeErrorePthread(pthread_create(&threads[i], NULL, pianta, (void*)&idPianta[i-9]), "ERRORE THREAD 'pianta'");
           break;

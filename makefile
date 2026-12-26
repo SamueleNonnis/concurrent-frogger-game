@@ -10,6 +10,7 @@
 
 CC = gcc
 CFLAGS = -g
+WARNINGS = -Wall -Wextra -Wpedantic
 LDLIBS = -lncurses
 BUILD = build
 
@@ -34,11 +35,11 @@ $(BUILD)/frogger-threads: $(THREADS_OBJ)
 # -MMD writes the header dependencies of each object next to it.
 $(BUILD)/processes/%.o: $(PROCESSES_DIR)/%.c
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/threads/%.o: $(THREADS_DIR)/%.c
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
 
 -include $(PROCESSES_OBJ:.o=.d) $(THREADS_OBJ:.o=.d)
 
