@@ -17,8 +17,7 @@
 struct gameInfo {
     int vite;               /* VITE RIMASTE*/
     int taneRimaste;        /* TANE RIMASTE*/
-    /* Atomic: written by timerManche, read by mancheControl. */
-    atomic_int tempoResiduo; /* TEMPO RESIDUO*/
+    int tempoResiduo;       /* TEMPO RESIDUO*/
     int punteggio;          /* PUNTEGGIO ACCUMULATO*/
 
     int schemaTane[5];      /* INDICA SE E QUALI TANE SONO CHIUSE O ANCORA APERTE*/
@@ -27,19 +26,16 @@ struct gameInfo {
 };
 
 
-/*UTILIZZATA PER CONTENERE I SENGALI SCAMBIATI TRA I PROCESSI*/ 
+/* The collision signals. mancheControl works on its own copy. */
 struct segnali {
-    /* The atomic fields are read by other threads during the manche, without a lock. */
-    atomic_int idCoccodrilloTrasportoRana;	    /* ID COCCODRILLO CHE TRASPORTA LA RANA*/
-    int direzioneTrasporto;             /* DIREZIONE DI TRASPORTO DEL COCCODRILLO*/
-    atomic_bool disattivaProiettileRana; /* FLAG PER DISATTIVARE IL PROIETTILE DELLA RANA*/
+    int idCoccodrilloTrasportoRana;	    /* ID COCCODRILLO CHE TRASPORTA LA RANA*/
+    bool disattivaProiettileRana;       /* FLAG PER DISATTIVARE IL PROIETTILE DELLA RANA*/
     bool ranaAnnegata;                  /* FLAG PER SEGNALARE IN GENERALE LA MORTE DELLA RANA NELLE COLLISIONI*/
 
-    atomic_int nemicoColpito;           /* ID COCCODRILLO COLPITO DA RANA*/
-    atomic_int idPiantaUccisa;          /* ID PIANTA COLPITA DA RANA*/
+    int nemicoColpito;                  /* ID COCCODRILLO COLPITO DA RANA*/
+    int idPiantaUccisa;                 /* ID PIANTA COLPITA DA RANA*/
 
-    bool disattivaProiettilePianta;     /* FLAG PER DISATTIVARE IL PROIETTILE DELLA PIANTA*/
-    atomic_int idProiettilePiantaColliso; /* ID DEL PROIETTILE DELLA PIANTA CHE HA COLLISO*/
+    int idProiettilePiantaColliso;      /* ID DEL PROIETTILE DELLA PIANTA CHE HA COLLISO*/
 
     int idTanaChiusa;                   /* NUMERO DELLA TANA CHIUSA*/
     bool flagPuntiProgresso[15];        /* FLAG PER ATTRIBUZIONE DEI PUNTI BASATI SUL PROGRESSO DELLA RANA NEL GIOCO*/
@@ -48,10 +44,29 @@ struct segnali {
 
 /* ----------------- STRUTTURE DATI SPECIFICHE PER LA VERSIONE THREAD -----------------*/
 
+/* The signals the entity threads read, without a lock. Written by mancheControl once per update. */
+struct published_signals {
+    atomic_int idCoccodrilloTrasportoRana;
+    atomic_bool disattivaProiettileRana;
+    atomic_int nemicoColpito;
+    atomic_int idPiantaUccisa;
+    atomic_int idProiettilePiantaColliso;
+};
+
+/* Argument of a crocodile thread. */
+struct crocodile_args {
+    int lane;
+    int even_direction;     /* direction of the even lanes */
+};
+
+/* Argument of mancheControl. */
+struct control_args {
+    struct gameInfo *playerInfo;
+    WINDOW *infoWin;
+    WINDOW *gameBox;
+};
 
 #define BUFFER_SIZE 150                                     //DIMENSIONE BUFFER COORDINATE CONDIVISO                              
-
-extern int direzioneFlussiPari;                             //VALORE CHE DETERMINA LA DIREZIONE DEI FLUSSI PARI
 
 extern struct posizione buffer_coordinate[BUFFER_SIZE];     //BUFFER COORDINATE CONDIVISO 
 extern int count;                                           //NUMERO DI ELEMENTI NEL BUFFER
@@ -67,9 +82,6 @@ extern sem_t full;                                          //SEMAFORO PER TRACC
 
 /* Atomic: read without a lock by every entity thread and by the drawing code. */
 extern atomic_bool pause_flag;                              //FLAG PER SEGNALARE LA PAUSA DI GIOCO
-
-extern WINDOW *infoWin;                                     //FINESTRA PER STAMPA INFORMAZIONI DI GIOCO
-extern WINDOW *gameBox;                                     //FINESTRA PER STAMPA AREA DI GIOCO
 
 /* Atomic: set by the creator before pthread_create, cleared by the projectile, read by the creator. */
 extern atomic_bool proiettileAttivo[NUMERO_PROIETTILI];     //ARRAY PER MEMORIZZARE LO STATO DEI PROIETTILI
@@ -89,11 +101,13 @@ extern struct posizione pos_rana;                           //STRUTTURA DATI CHE
                                                             //NECESSARIO CONDIVIDERE POS_RANA TRA IL THREAD RANA E I THREAD COCCODRILLI
                                                             //PER AGGIORNARE LA POSIZIONE DELLA RANA IN BASE AL MOVIMENTO DEI COCCODRILLI
 
-extern struct gameInfo playerInfo;                          //INFORMAZIONI SUL PROGRESSO DEL GIOCATORE
-extern struct segnali segnaliCollisioni;                    //STRUTTURA DATI CHE CONTIENE INFORMAZIONI SULLE COLLISIONI
+extern struct published_signals published;
+/* Atomic: milliseconds left in the manche, written by timerManche, read by mancheControl. */
+extern atomic_int time_left;
 
 void produciCoordinate(struct posizione oggetto);           //PROCEDURE SPECIFICHE DELLA VERSIONE THREAD (NON EREDITATE DALLA VERSIONE PROCESSI)
 void consumaCoordinate(struct posizione *oggetto);
+void publish_signals(const struct segnali *segnaliCollisioni);
 void initDatiThread();
 void pausaManche(); 
 void bloccaMutex(pthread_mutex_t *mutex);
@@ -111,34 +125,31 @@ void* mancheControl(void* arg);
 
 
 /* --- GRAFICA ---*/
-void graficaFinePartita();
-void graficaFineManche();
-void aggiornaGrafica(struct posizione posizioni_entita[NUMERO_ENTITA]);
-void ripristinaFinestre();
-void stampaSprite(struct posizione entita);
-void stampaSfondo(char *sfondo, int schemaTane[5]);
-void stampaInfo();
+void graficaFinePartita(WINDOW* finestra, struct gameInfo playerInfo);
+void graficaFineManche(WINDOW* infoWin, WINDOW* gameBox, struct gameInfo playerInfo);
+void aggiornaGrafica(WINDOW* infoWin, WINDOW* gameBox, struct posizione posizioni_entita[NUMERO_ENTITA], struct gameInfo playerInfo);
+void ripristinaFinestre(WINDOW* infoWin, WINDOW* gameBox);
+void stampaSprite(WINDOW* finestra, struct posizione entita);
+void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]);
+void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo);
 
 
 /* --- DATI DEGLI OGGETTI --- */
-void initCoccodrillo(struct posizione *coccodrillo, int flusso);
+void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari);
 
 
 /* --- GESTIONE DELLA MANCHE --- */
-void initSegnaliCollisioni();
+void initSegnaliCollisioni(struct segnali *segnaliCollisioni);
 void aggiornaPosizioni(struct posizione posizioni_entita[NUMERO_ENTITA]);
-void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA]);
-bool controlloFineManche();
+void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo);
+bool controlloFineManche(struct gameInfo *playerInfo, struct segnali segnaliCollisioni);
 
 
 /* --- GESTIONE DELLA PARTITA --- */
-void initPlayerInfo();
-bool checkFinePartita();
-void initSegnaliManche();
-void gestoreThread();
-void calcolaViteETane();
-
-
-void debug(int x);
+void initPlayerInfo(struct gameInfo *playerInfo);
+bool checkFinePartita(struct gameInfo playerInfo);
+void initSegnaliManche(struct segnaliManche *segnaliManche);
+void gestoreThread(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox);
+void calcolaViteETane(struct gameInfo *playerInfo);
 
 #endif

@@ -139,16 +139,25 @@ void sbloccaMutex(pthread_mutex_t *mutex) {
 
 /**
  * @brief CREA E GESTISCE I THREAD ATTIVI DURANTE UNA MANCHE 
+ * 
+ * @param playerInfo  PUNTATORE ALLA STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
+ * @param infoWin     PUNTATORE FINESTRA PER STAMPARE INFORMAZIONI DI GIOCO
+ * @param gameBox     PUNTATORE FINESTRA PER STAMPARE AREA DI GIOCO
  */
-void gestoreThread() {
+void gestoreThread(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
 
   pthread_t threads[NUMERO_THREADS];                      //ARRAY DI PUNTATORI PER I THREAD DA CREARE
-  int idPianta[3], idFlusso[8];                           //ARRAY CHE CONTENGONO ID DELLE PIANTE E DEI FLUSSI PER IDENTIFICARE I COCCODRILLI
+  int idPianta[3];                                        //ARRAY CHE CONTIENE GLI ID DELLE PIANTE
+  struct crocodile_args crocodiles[8];
+  struct control_args control = { playerInfo, infoWin, gameBox };
   
   /* SIGWINCH only for mancheControl, the thread inside ncurses: the threads below inherit it blocked. */
   mascheraSigwinch(SIG_BLOCK);
 
-  initDatiThread();                                       //INIZIALIZZA I DATI PER LA COMUNICAZIONE FRA THREAD E SETTA DIREZIONE FLUSSI PARI THREAD COCCODRILLO
+  srand(time(NULL));                                      //COME SEED UTILIZZO IL TEMPO
+  int direzioneFlussiPari=(rand()%2)+1;                   /* VERSO_DESTRA is 1, VERSO_SINISTRA is 2 */
+
+  initDatiThread();                                       //INIZIALIZZA I DATI PER LA COMUNICAZIONE FRA THREAD
 
   while (1) {
     
@@ -164,8 +173,8 @@ void gestoreThread() {
         //THREAD COCCODRILLI
         case 1: case 2: case 3: case 4:
         case 5: case 6: case 7: case 8:
-          idFlusso[i-1]=i;
-          terminaSeErrorePthread(pthread_create(&threads[i], NULL, coccodrillo, (void*)&idFlusso[i-1]), "ERRORE THREAD 'coccodrillo'");
+          crocodiles[i-1]=(struct crocodile_args){ i, direzioneFlussiPari };
+          terminaSeErrorePthread(pthread_create(&threads[i], NULL, coccodrillo, &crocodiles[i-1]), "ERRORE THREAD 'coccodrillo'");
           break;
 
         //THREAD PIANTE
@@ -181,7 +190,7 @@ void gestoreThread() {
           
         //THREAD CONTROLLORE MANCHE
         case 13:
-            terminaSeErrorePthread(pthread_create(&threads[i], NULL, mancheControl, NULL), "ERRORE THREAD 'mancheControl'");
+            terminaSeErrorePthread(pthread_create(&threads[i], NULL, mancheControl, &control), "ERRORE THREAD 'mancheControl'");
           break;
       }
     }
@@ -239,12 +248,6 @@ void gestoreThread() {
  */
 void initDatiThread(){
 
-  //COME SEED UTILIZZO IL TEMPO
-  srand(time(NULL)); 
-  //SCELGO CASUALMENTE PRIMA DELL'INIZIO DELLA MANCHE LA DIREZIONE DE FLUSSI PARI         
-  //VIENE SOMMATO 1 POICHE' LE MACRO CHE IDENTIFICANO LE DIREZIONI DESTRA E SINISTRA VALGONO 1 E 2.                           
-  direzioneFlussiPari=(rand()%2)+1;                       
-
   //INIZIALIZZA SEMAFORO MUTEX PER UTILIZZO BUFFER COORDINATE
   terminaSeErrorePthread(pthread_mutex_init(&mutex, NULL), "ERRORE pthread_mutex_init");
   //INIZIALIZZA SEMAFORO MUTEX PER UTILIZZO STRUTTURA DATI RANA
@@ -257,8 +260,10 @@ void initDatiThread(){
   memset(proiettileCreato, 0, sizeof(proiettileCreato));
 
   //STATO DELLA MANCHE AZZERATO PRIMA DI CREARE I THREAD: LA pthread_create LO RENDE VISIBILE A TUTTI
-  initSegnaliCollisioni();
-  playerInfo.tempoResiduo=ISTANTE*TEMPO_MANCHE;
+  struct segnali segnaliCollisioni;
+  initSegnaliCollisioni(&segnaliCollisioni);
+  publish_signals(&segnaliCollisioni);
+  time_left=ISTANTE*TEMPO_MANCHE;
   
   //INIZIALIZZA SAMAFORI PER GESTIONE BUFFER VUOTO O PIENO
   if (sem_init(&empty, 0, BUFFER_SIZE) < 0 || sem_init(&full, 0, 0) < 0) {
@@ -347,6 +352,22 @@ void consumaCoordinate(struct posizione *oggetto){
 
   sbloccaMutex(&mutex);                         //UNLOCK SUL MUTEX
   segnalaSemaforo(&empty);                      //SEGNALA SPAZIO LIBERO NEL BUFFER
+}
+
+
+
+/**
+ * @brief Publishes the signals the entity threads read, one atomic write per field
+ * 
+ * @param segnaliCollisioni The copy mancheControl works on
+ */
+void publish_signals(const struct segnali *segnaliCollisioni) {
+
+  published.idCoccodrilloTrasportoRana = segnaliCollisioni->idCoccodrilloTrasportoRana;
+  published.disattivaProiettileRana = segnaliCollisioni->disattivaProiettileRana;
+  published.nemicoColpito = segnaliCollisioni->nemicoColpito;
+  published.idPiantaUccisa = segnaliCollisioni->idPiantaUccisa;
+  published.idProiettilePiantaColliso = segnaliCollisioni->idProiettilePiantaColliso;
 }
 
 

@@ -4,11 +4,12 @@
  * @brief THREAD COCCODRILLO. 
  *        I THREAD COCCODRILLI SONO 8, IDENTIFICATI IN BASE AL NUMERO DEL LORO FLUSSO
  * 
- * @param arg PER PASSARE IL NUMERO DI FLUSSO DEL COCCODRILLO
+ * @param arg struct crocodile_args: the lane and the direction of the even lanes
  */
 void* coccodrillo(void* arg) {
 
-    int flusso = *((int *) arg);                                            //ID DEL FLUSSO PASSATO PER ARGOMENTO
+    const struct crocodile_args *args = arg;
+    int flusso = args->lane;                                                //ID DEL FLUSSO PASSATO PER ARGOMENTO
     
     srand((unsigned int)(uintptr_t)&arg);                                   //COME SEED SI E' SCELTO DI UTILIZZARE L'INDIRIZZO DEL PARAMETRO "ARG"
                                                  
@@ -18,7 +19,7 @@ void* coccodrillo(void* arg) {
                                                                             //timeout: TEMPO ATTESO PRIMA DI GENERARE NUOVE COORDINATE
 
     initTimeoutCoccodrillo(&timeout, flusso);                               //TIMEOUT INIZIALIZZATO IN BASE AL FLUSSO (OPZIONE MODIFICABILE, VEDI DEFINIZIONE)
-    initCoccodrillo(&pos_coccodrillo, flusso);                              //DATI DEL COCCODRILLO INIZIALIZZATI IN BASE AL FLUSSO (IDEM COME SOPRA)
+    initCoccodrillo(&pos_coccodrillo, flusso, args->even_direction);        //DATI DEL COCCODRILLO INIZIALIZZATI IN BASE AL FLUSSO (IDEM COME SOPRA)
         
     int idCoccodrillo=pos_coccodrillo.idOggetto;                            //SALVATAGGIO DELL'ID COCCODRILLO PER EVENTUALE TRASFORMAZIONE DA NEMICO A BUONO
     
@@ -30,7 +31,7 @@ void* coccodrillo(void* arg) {
             sleep(1);                                                       //ATTENDE FINO A QUANDO PAUSA VIENE INTERROTTA
         }
                              
-        if(segnaliCollisioni.nemicoColpito==flusso)                         //SE IL COCCODRILLO NEMICO VIENE COLPITO SI TRASFORMA IN BUONO
+        if(published.nemicoColpito==flusso)                                 //SE IL COCCODRILLO NEMICO VIENE COLPITO SI TRASFORMA IN BUONO
         {
             pos_coccodrillo.tipo=BUONO;
             if(pos_coccodrillo.direzione==VERSO_DESTRA)
@@ -43,7 +44,7 @@ void* coccodrillo(void* arg) {
         if(!immersione){
             muoviCoccodrillo(&pos_coccodrillo);                             //MOVIMENTO DEL COCCODRILLO SOLO SE NON SI STA IMMERGENDO
 
-            if(segnaliCollisioni.idCoccodrilloTrasportoRana==flusso){       //SE LA RANA SI TROVA SUL COCCODRILLO CORRISPONDENTE AL FLUSSO
+            if(published.idCoccodrilloTrasportoRana==flusso){               //SE LA RANA SI TROVA SUL COCCODRILLO CORRISPONDENTE AL FLUSSO
                 bloccaMutex(&mutex_rana);
                 
                 if(pos_coccodrillo.direzione==VERSO_DESTRA)                 //NECESSARIO SINCRONIZZARE SPOSTAMENTO RANA CON TIMEOUT DEL COCCODRILLO
@@ -175,7 +176,7 @@ void* pianta(void* arg) {
         produciCoordinate(pos_pianta);                                  //SI CARICANO LE NUOVE COORDINATE SUL BUFFER CONDIVISO
 
         /* mancheControl clears the signal when it sees the plant hidden. */
-        if(segnaliCollisioni.idPiantaUccisa==idPianta){
+        if(published.idPiantaUccisa==idPianta){
             
             pos_pianta.x=HIDE;                                              //SI NASCONDE LA PIANTA DALLA MAPPA
             
@@ -250,7 +251,7 @@ void* proiettile(void* arg) {
         }
 
         //SE PROIETTILE E' ARRIVATO AL BORDO, HA COLLISO O MANCHE TERMINATA
-        if((pos_proiettile.y==HIDE) || (termineManche==true) || (segnaliCollisioni.disattivaProiettileRana && pos_proiettile.idOggetto==ID_PROIETTILE_RANA) || (segnaliCollisioni.idProiettilePiantaColliso == pos_proiettile.idOggetto)){
+        if((pos_proiettile.y==HIDE) || (termineManche==true) || (published.disattivaProiettileRana && pos_proiettile.idOggetto==ID_PROIETTILE_RANA) || (published.idProiettilePiantaColliso == pos_proiettile.idOggetto)){
             
             pos_proiettile.y=HIDE;                                          //PROIETTILE NASCOSTO DALLA MAPPA
             produciCoordinate(pos_proiettile);                              //SI CARICANO LE COORDINATE SUL BUFFER CONDIVISO
@@ -281,7 +282,7 @@ void* timerManche(void* arg) {
 
     (void)arg;  /* unused: the signature is the one pthread_create wants */
 
-    while (playerInfo.tempoResiduo>0)                                       //CICLO FINO A QUANDO IL TEMPO E' MAGGIORE DI 0
+    while (time_left>0)                                                     //CICLO FINO A QUANDO IL TEMPO E' MAGGIORE DI 0
     {
 
         while (pause_flag) {
@@ -289,7 +290,7 @@ void* timerManche(void* arg) {
         }
 
         napms(ISTANTE);                                                     //1 SECONDO DI ATTESA
-        playerInfo.tempoResiduo-=ISTANTE;                                   //SI SOTTRAE 1 UNITA' AL TEMPO RESIDUO
+        time_left-=ISTANTE;                                                 //SI SOTTRAE 1 UNITA' AL TEMPO RESIDUO
     }
 
     /* A thread entry function must return a value on every path. */
@@ -301,18 +302,20 @@ void* timerManche(void* arg) {
 /**
  * @brief THREAD MANCHE CONTROL
  * 
- * @param arg PRESENTE PER DEFAULT MA NON VIENE PASSATO NESSUN PARAMETRO
+ * @param arg struct control_args: the player state and the windows
  */
 void* mancheControl(void* arg) {
 
-    (void)arg;  /* unused: the signature is the one pthread_create wants */
-
+    const struct control_args *args = arg;
+    struct gameInfo *playerInfo = args->playerInfo;
     struct posizione posizioni_entita[NUMERO_ENTITA];                       //STRUTTURA DATI PER MEMORIZZARE LE POSIZIONI DELLE ENTITA
+    struct segnali segnaliCollisioni;                                       /* own copy: the entity threads read published */
 
     /* The thread that draws with ncurses is the only one that takes SIGWINCH. */
     mascheraSigwinch(SIG_UNBLOCK);
 
     initPosizioniEntita(posizioni_entita);                                  //INIZIALIZZA LA STRUTTURA DATI PER LE POSIZIONI DELLE ENTITA
+    initSegnaliCollisioni(&segnaliCollisioni);                              //INIZIALIZZA LA STRUTTURA DATI UTILIZZATA PER SEGNALARE COLLISIONI
 
     while(1){
 
@@ -322,11 +325,15 @@ void* mancheControl(void* arg) {
 
         aggiornaPosizioni(posizioni_entita);                                //AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE POSIZIONI DELLE ENTITA' (LEGGE DA BUFFER)
 
-        gestoreCollisioni(posizioni_entita);                                //AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE COLLISIONI TRA ENTITA'
-         
-        aggiornaGrafica(posizioni_entita);                                  //STAMPA A VIDEO INFORMAZIONI DI GIOCO E OGGETTI
+        playerInfo->tempoResiduo=time_left;                                 /* read once per update */
 
-        if(controlloFineManche()==true){                                    //CHECK DELLO STATO DELLA MANCHE
+        gestoreCollisioni(posizioni_entita, &segnaliCollisioni, playerInfo);//AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE COLLISIONI TRA ENTITA'
+
+        publish_signals(&segnaliCollisioni);                                /* once per update, before drawing */
+         
+        aggiornaGrafica(args->infoWin, args->gameBox, posizioni_entita, *playerInfo); //STAMPA A VIDEO INFORMAZIONI DI GIOCO E OGGETTI
+
+        if(controlloFineManche(playerInfo, segnaliCollisioni)==true){       //CHECK DELLO STATO DELLA MANCHE
             termineManche=true;                                             //SEGNALE DI TERMINAZIONE MANCHE PER I THREAD PROIETTILI
             pthread_exit(NULL);                                             //TERMINAZIONE DEL THREAD
         }
