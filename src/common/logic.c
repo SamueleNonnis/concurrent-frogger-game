@@ -1,12 +1,12 @@
 #include "game.h"
 
 /**
- * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE I DATI DELLA RANA
+ * @brief Puts the frog at the start
  * 
- * @param rana STRUTTURA DATI DA INIZIALIZZARE
+ * @param rana The frog
  */
 void initRana(struct posizione *rana){
-  memset(rana, 0, sizeof(*rana));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
+  memset(rana, 0, sizeof(*rana));  /* every byte is set: the process version writes the structure to a pipe */
   rana->idOggetto=ID_RANA;
   rana->x=START_X_RANA;
   rana->y=START_Y_RANA;
@@ -14,60 +14,50 @@ void initRana(struct posizione *rana){
 
 
 /**
- * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE I DATI DEL PROIETTILE
- *        IN FUNZIONE DELL'OGGETTO DI PARTENZA
+ * @brief Puts a projectile where the entity that fires it is
  * 
- * @param proiettile          STRUTTURA DATI DA INIZIALIZZARE
- * @param pos_oggettoPartenza STRUTTURA DATI DELL'OGGETTO CHE SPARA IL PROIETTILE
+ * @param proiettile The projectile
+ * @param pos_oggettoPartenza The entity that fires
  */
 void initProiettile(struct posizione *proiettile, struct posizione pos_oggettoPartenza){
-  memset(proiettile, 0, sizeof(*proiettile));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
+  memset(proiettile, 0, sizeof(*proiettile));  /* every byte is set: the process version writes the structure to a pipe */
 
-  //ID PROIETTILE RANA
   if(pos_oggettoPartenza.idOggetto==ID_RANA)
     proiettile->idOggetto=ID_PROIETTILE_RANA;
-  //L'ID DEL PROIETTILE DELLE PIANTE E' UGUALE ALL'ID DELLA PIANTA+10
+  /* the projectile of a plant has the id of the plant + 10 */
   else if(pos_oggettoPartenza.idOggetto>=ID_PIANTA_1 && pos_oggettoPartenza.idOggetto<=ID_PIANTA_3)
     proiettile->idOggetto=pos_oggettoPartenza.idOggetto+10;                                           
-  //ID SCONOSCIUTO. SENZA QUESTO RAMO IL CAMPO RESTAVA NON SCRITTO, E IL CHIAMANTE
-  //LO LEGGE: IL COMMENTO DOXYGEN PROMETTE UNA STRUTTURA INIZIALIZZATA E LA FUNZIONE
-  //NON LA CONSEGNAVA. INIT_VAL E' LA SENTINELLA GIA' USATA PER idOggetto IN
-  //initPosizioniEntita, E NON CORRISPONDE A NESSUNA ENTITA' DEL GIOCO
+  /* unknown shooter: no entity has this id */
   else
     proiettile->idOggetto=INIT_VAL;
   
-  //COORDINATE DI PARTENZA PROIETTILE
+  /* from the middle column of the shooter */
   proiettile->x=pos_oggettoPartenza.x+2;
   proiettile->y=pos_oggettoPartenza.y;
 }
 
 
 /**
- * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE I DATI DEL COCCODRILLO
+ * @brief Sets the direction, the type and the starting point of a crocodile
  * 
- * @param coccodrillo STRUTTURA DATI DA INIZIALIZZARE
- * @param flusso      ID DEL FLUSSO DEL COCCODRILLO
- * @param direzioneFlussiPari DIREZIONE DEI FLUSSI PARI
+ * @param coccodrillo The crocodile
+ * @param flusso Its lane, 1 to 8
+ * @param direzioneFlussiPari Direction of the even lanes
  */
 void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari){
-  memset(coccodrillo, 0, sizeof(*coccodrillo));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
+  memset(coccodrillo, 0, sizeof(*coccodrillo));  /* every byte is set: the process version writes the structure to a pipe */
 
-  //DIREZIONE STABILITA CASUALMENTE INDIPENDENTEMENTE DAL FLUSSO
-  //coccodrillo->direzione = (rand()%VERSO_SINISTRA)+VERSO_DESTRA;  
-
-  //LA DIREZIONE DEI FLUSSI DISPARI SARA' SEMPRE OPPOSTA A QUELLA DEI FLUSSI PARI          
+  /* the odd lanes go the opposite way */
   int direzioneFlussiDispari = (direzioneFlussiPari == VERSO_DESTRA) ? VERSO_SINISTRA : VERSO_DESTRA;
 
-  ///STABILISCE DIREZIONE FLUSSI PARI E DISPARI
   if (flusso % 2 == 0)
     coccodrillo->direzione = direzioneFlussiPari;
   else 
     coccodrillo->direzione = direzioneFlussiDispari;
 
-  //VIENE DETERMINATO SE IL COCCODRILLO E' BUONO O NEMICO E LE COORDINATE DI IMMERSIONE
   setTipoCoccodrillo(coccodrillo);
   
-  //IMPOSTA LE COORDINATE DI PARTENZA IN BASE ALLA DIREZIONE DEL MOVIMENTO STABILITA E AL FLUSSO
+  /* the row depends on the lane, the starting column on the direction */
   for (int i = PRIMO_FLUSSO, y = Y_PRIMOFLUSSO; i <= OTTAVO_FLUSSO; i++, y-=PASSOY)
   {
     if(i == flusso){
@@ -82,36 +72,33 @@ void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlu
 
 
 /**
- * @brief PROCEDURA CHE DETERMINA LA TIPOLOGIA DEL COCCODRILLO E LE COORDINATE DI IMMERSIONE 
+ * @brief Picks at random the type of a crocodile and, for an enemy, where it dives
  * 
- * @param coccodrillo PUNTATORE ALLA STRUTTURA CHE CONTIENE I DATI DEL COCCODRILLO
+ * @param coccodrillo The crocodile
  */
 void setTipoCoccodrillo(struct posizione *coccodrillo){
 
-  //TIPOLOGIA STABILITA CASUALMENTE IN FUNZIONE DELLA PROBABILITA DI PRESENZA NEMICI
   coccodrillo->tipo = (rand() % 100 < PROBABILITA_NEMICI) ? NEMICO : BUONO;
 
-  //ARRAY CHE CONTIENE TUTTE LE POSSIBILI COORDINATE NEL QUALE IL COCCODRILLO SI PUO' IMMERGERE
+  /* the columns a crocodile can dive at */
   int coordinateImmersione[16];
   for (int i = 0, x=31; i < 16; i++, x+=5)
     coordinateImmersione[i]=x;
 
-  //SE COCCODRILLO BUONO
   if(coccodrillo->tipo==BUONO){
     if(coccodrillo->direzione==VERSO_DESTRA)
-      coccodrillo->idOggetto=ID_BUONO_DX;     //ID COMPRESO DI TIPOLOGIA E DIREZIONE NECESSARIO PER STAMPA SPRITE
+      coccodrillo->idOggetto=ID_BUONO_DX;     /* the id holds both the type and the direction */
     else
-      coccodrillo->idOggetto=ID_BUONO_SX;     //ID COMPRESO DI TIPOLOGIA E DIREZIONE NECESSARIO PER STAMPA SPRITE
+      coccodrillo->idOggetto=ID_BUONO_SX;
   }
-  //SE COCCODRILLO NEMICO
   else{
     if(coccodrillo->direzione==VERSO_DESTRA)
-      coccodrillo->idOggetto=ID_NEMICO_DX;    //ID COMPRESO DI TIPOLOGIA E DIREZIONE NECESSARIO PER STAMPA SPRITE
+      coccodrillo->idOggetto=ID_NEMICO_DX;
     else
-      coccodrillo->idOggetto=ID_NEMICO_SX;    //ID COMPRESO DI TIPOLOGIA E DIREZIONE NECESSARIO PER STAMPA SPRITE
+      coccodrillo->idOggetto=ID_NEMICO_SX;
     do{
       coccodrillo->x_immersione = coordinateImmersione[(rand()%16)+0];
-    }while(coccodrillo->x_immersione%2==0);   //E' PREFERIBILE CHE SI IMMERGA A COORDINATE PARI
+    }while(coccodrillo->x_immersione%2==0);   /* odd columns only */
   }
 }
 
@@ -133,20 +120,18 @@ void convert_crocodile(struct posizione *coccodrillo, int *idCoccodrillo){
 
 
 /**
- * @brief GENERA UN VALORE DI TIMEOUT PER REGOLARE LA VELOCITA' DEL COCCODRILLO IN BASE AL FLUSSO
+ * @brief Picks at random the wait between two moves of a crocodile
  * 
- * @param timeout PUNTATORE AL VALORE DI TIMEOUT
- * @param flusso  ID DEL FLUSSO
+ * @param timeout Where the wait is written, in milliseconds
+ * @param flusso The lane, 1 to 8
  */
 void initTimeoutCoccodrillo(int *timeout, int flusso){
-  
-  //*timeout = (rand()%MAX_VELOCITA_C)+MIN_VELOCITA_C;             //TIMEOtT STABILITO CASUALMENTE INDIPENDENTEMENTE DAL FLUSSO
 
-  switch (flusso)                                                 //SWITCH CASE SU ID DEL FLUSSO
+  switch (flusso)
   {
   case 1:
   case 8:
-    *timeout = (rand() % (MAX_VELOCITA_1) + MIN_VELOCITA_1);      //FLUSSI ESTERNI SONO PIU' LENTI
+    *timeout = (rand() % (MAX_VELOCITA_1) + MIN_VELOCITA_1);      /* outer lanes, the slowest */
     break;
   
   case 2:
@@ -161,7 +146,7 @@ void initTimeoutCoccodrillo(int *timeout, int flusso){
 
   case 4:
   case 5:
-      *timeout = (rand() % (MAX_VELOCITA_4) + MIN_VELOCITA_4);      //FLUSSI INTERNI SONO PIU' VELOCI
+      *timeout = (rand() % (MAX_VELOCITA_4) + MIN_VELOCITA_4);      /* inner lanes, the fastest */
     break;
   default:
     break;
@@ -170,26 +155,26 @@ void initTimeoutCoccodrillo(int *timeout, int flusso){
 
 
 /**
- * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE I DATI DELLA PIANTA
+ * @brief Puts a plant at a random point of the upper lawn
  * 
- * @param pianta PUNTATORE ALLA STRUTTURA DA INIZIALIZZARE
- * @param id     ID DELL'OGGETTO PIANTA DA INIZIALIZZARE
+ * @param pianta The plant
+ * @param id From ID_PIANTA_1 to ID_PIANTA_3
  */
 void initPianta(struct posizione *pianta, int id){
-  memset(pianta, 0, sizeof(*pianta));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
+  memset(pianta, 0, sizeof(*pianta));  /* every byte is set: the process version writes the structure to a pipe */
 
-  //ARRAY CHE CONTIENE TUTTE LE POSSIBILI COORDINATE X NELLE QUALI UNA PIANTA PUO' ESSER GENERATA
+  /* the columns a plant can be in */
   int coordinatePiante[24];
   for (int i = 0, x=6; i < 24; i++, x+=5)
     coordinatePiante[i]=x;
 
-  //DEFINIZIONE ID PIANTA E COORDINATA Y CASUALMENTE STABILITA
   pianta->idOggetto=id;
+  /* row 6, 7 or 9 */
   pianta->y=(rand()%4)+6;
   if(pianta->y==8)
     pianta->y--;
 
-  //LE PIANTE VENGONO GENERATE EQUAMENTE SUL PRATO SUPERIORE. VENGONO DISTRIBUITE IN 3 ZONE, 1 PER PIANTA
+  /* one third of the lawn for each plant */
   switch (id)
   {
     case ID_PIANTA_1:
@@ -212,16 +197,14 @@ void initPianta(struct posizione *pianta, int id){
 
 
 /**
- * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE LE COORDINATE DI TUTTI GLI OGGETTI CHE SI MUOVONO NELLA MAPPA
+ * @brief Marks every entity as not on the map yet
  * 
- * @param posizioni_entita ARRAY CHE CONTIENE LE COORDINATE DEGLI OGGETTI
+ * @param posizioni_entita The entities
  */
 void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]){
 
-  //RESET DEL CONTENUTO DELL'ARRAY
   memset(posizioni_entita, 0, sizeof(struct posizione)*NUMERO_ENTITA);
 
-  //INIZILIZZA OGNI ELEMENTO
   for (int i = 0; i < NUMERO_ENTITA; i++)
   {
     posizioni_entita[i].direzione=INIT_VAL;
@@ -236,12 +219,12 @@ void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]){
 
 
 /**
- * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI RIGUARDO LE COLLISIONI
+ * @brief Clears the collision signals
  * 
- * @param segnaliCollisioni STRUTTURA DATI DA INIZIALIZZARE
+ * @param segnaliCollisioni The signals
  */
 void initSegnaliCollisioni(struct segnali *segnaliCollisioni){
-  memset(segnaliCollisioni, 0, sizeof(*segnaliCollisioni));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
+  memset(segnaliCollisioni, 0, sizeof(*segnaliCollisioni));  /* every byte is set: the process version writes the structure to a pipe */
   segnaliCollisioni->idCoccodrilloTrasportoRana=-1;
   segnaliCollisioni->x_ranaSalita=INIT_VAL;
 
@@ -263,10 +246,9 @@ void initSegnaliCollisioni(struct segnali *segnaliCollisioni){
 
 
 /**
- * @brief PROCEDURA CHE INIZIALIZZA LA STRUTTURA DATI UTILIZZATA PER LE INFORMAZIONI DI GIOCO
- *        CON LE INFORMAZIONI DI GIOCO INIZIALI
+ * @brief Sets the state of a new game
  * 
- * @param playerInfo STRUTTURA DATI CHE CONTIENE PER LE INFORMAZIONI DEL GIOCATORE
+ * @param playerInfo State of the player
  */
 void initPlayerInfo(struct gameInfo *playerInfo){
   playerInfo->vite=NUMERO_VITE;
@@ -281,9 +263,9 @@ void initPlayerInfo(struct gameInfo *playerInfo){
 
 
 /**
- * @brief PROCEDURA CHE INIZIALIZZA LA STRUTTURA DATI UTILIZZATA PER TRASMETTERE I SEGNALI DI FINE MANCHE
+ * @brief Clears the reason why a round ended
  * 
- * @param segnaliManche STRUTTURA CHE CONTIENE I SEGNALI DI FINE MANCHE
+ * @param segnaliManche The flags
  */
 void initSegnaliManche(struct segnaliManche *segnaliManche){
   segnaliManche->ranaMorta=false;
@@ -294,36 +276,33 @@ void initSegnaliManche(struct segnaliManche *segnaliManche){
 
 
 /**
- * @brief PROCEDURA CHE GENERA L'EFFETTO DI IMMERSIONE DEL COCCODRILLO NEMICO OPPURE
- *        DEL COCCODRILLO BUONO QUANDO ARRIVA A BORDO SCHERMO
+ * @brief Makes a crocodile dive, at a border or at the column of an enemy, or wait for its next move
  * 
- * @param timeout         TIMEOUT VELOCITA' MOVIMENTO COCCODRILLO
- * @param i               VARIABILE UTILIZZATA PER CONTEGGIARE LE ITERAZIONI
- * @param pos_coccodrillo STRUTTURA CHE CONTIENE I DATI DEL COCCODRILLO
- * @param idCoccodrillo   PUNTATORE ALL'ID DEL COCCODRILLO PER TRASMETTERE MODIFICHE
- * @return true           RENDE TRUE SE COCCODRILLO E' IN STATO DI IMMERSIONE
- * @return false          RENDE FALSE SE IL COCCODRILLO NON SI STA IMMERGENDO
+ * @param timeout Wait between two moves, in milliseconds
+ * @param i Step of the dive
+ * @param pos_coccodrillo The crocodile
+ * @param idCoccodrillo The id it takes back after a blink
+ * @return true while it dives
  */
 bool immersioneCoccodrillo(int timeout, int *i, struct posizione *pos_coccodrillo, int *idCoccodrillo){
 
-  bool immersione = false;  //INIZIALIZZA SEGNALE IMMERSIONE
+  bool immersione = false;
 
-  //SE COCCODRILLO NEMICO E' ARRIVATO A COORDINATE IMMERSIONE, OPPURE AD UN BORDO
+  /* at its diving column, or at a border */
   if((pos_coccodrillo->tipo==NEMICO && pos_coccodrillo->x == pos_coccodrillo->x_immersione) 
     ||(pos_coccodrillo->x + LUNGHEZZA_COCCODRILLO >= X_PLAYGROUND) 
     ||(pos_coccodrillo->x <= BORDO_SINISTRO+1))
   {
-    //SEGNALA IMMERSIONE
     immersione=true;
             
     if(*i%2==0)
-      pos_coccodrillo->idOggetto=ID_SPAZIO_VUOTO;       //DISEGNA SPAZIO VUOTO
+      pos_coccodrillo->idOggetto=ID_SPAZIO_VUOTO;       /* it blinks */
     if(*i%2!=0 && *i!= 9)
-      pos_coccodrillo->idOggetto=*idCoccodrillo;        //DISEGNA COCCODRILLO
+      pos_coccodrillo->idOggetto=*idCoccodrillo;
     if(*i==9)
-      pos_coccodrillo->idOggetto=ANNEGA_RANA;           //ID UTILE PER FARE ANNEGARE RANA SE SOPRA COCCODRILLO CHE SI IMMERGE
+      pos_coccodrillo->idOggetto=ANNEGA_RANA;           /* under water: the frog on it drowns */
     if(*i>9){
-      immersione=false;                                 //DOPO IMMERSIONE RESET DEI VALORI E REINIZIALIZZAZIONE DATI DEL COCCODRILLO
+      immersione=false;                                 /* the dive is over: a new crocodile starts */
       *i=0;
       setTipoCoccodrillo(pos_coccodrillo);
       *idCoccodrillo=pos_coccodrillo->idOggetto;
@@ -333,32 +312,31 @@ bool immersioneCoccodrillo(int timeout, int *i, struct posizione *pos_coccodrill
       else if(pos_coccodrillo->direzione==2)
         pos_coccodrillo->x = COCCODRILLO_START_SX;
 
-      napms((rand()%700)+300);                          //ATTENDE TEMPO CASUALE PRIMA DI GENERARE NUOVO COCCODRILLO
+      napms((rand()%700)+300);                          /* random wait before it shows up */
     }
     
     (*i)++;
-    napms(TIMEOUT_IMMERSIONE);                          //TIMEOUT EFFETTO IMMERSIONE
+    napms(TIMEOUT_IMMERSIONE);
   }
   else{
     *i=0;
-    napms(timeout);                                     //TIMEOUT NORMALE MOVIMENTO COCCODRILLO
+    napms(timeout);
   }
 
-  return immersione;                                    //RESTITUISCE SEGNALE IMMERSIONE 
+  return immersione;
 }
 
 
 /**
- * @brief RILEVA SOVRAPPOSIZIONE TRA L'OGGETTO RANA E COCCODRILLO
+ * @brief Tells whether the frog is on a crocodile
  * 
- * @param coccodrillo STRUTTURA CHE CONTIENE I DATI DEL COCCODRILLO
- * @param rana        STRUTTURA CHE CONTIENE I DATI DELLA RANA
- * @return            RENDE TRUE SE RANA SOPRA COCCODRILLO
- * @return            RENDE FALSE SE RANA FUORI DA COCCODRILLO
+ * @param coccodrillo The crocodile
+ * @param rana The frog
+ * @return true if the whole frog is on it
  */
 bool isSopraCoccodrillo(struct posizione coccodrillo, struct posizione rana){
 
-  //L'OGGETTO DEVE ESSERE UN COCCODRILLO (SPAZIO VUOTO E' UN ID TEMPORANEO MA E' IL COCCCODRILLO)
+  /* the blank of a dive is still a crocodile */
   if((coccodrillo.idOggetto>=ID_BUONO_DX && coccodrillo.idOggetto<=ID_NEMICO_SX) || coccodrillo.idOggetto==ID_SPAZIO_VUOTO){
     if(coccodrillo.y==rana.y){
 
@@ -372,17 +350,15 @@ bool isSopraCoccodrillo(struct posizione coccodrillo, struct posizione rana){
 
 
 /**
- * @brief RILEVA SE LA RANA E' DENTRO IL PERIMETRO DI UNA DELLE 5 TANE
+ * @brief Finds the den the frog is in
  * 
- * @param rana    STRUTTURA DATI CHE CONTIENE I DATI DELLA RANA
- * @return int    RENDE [-1] SE NON RILEVA INGRESSI NELLE TANE - [1-5] SE RILEVA INGRESSO IN UNA DELLE 5 TANE
+ * @param rana The frog
+ * @return The den, 1 to 5, or -1 for none
  */
 int rilevaTana(struct posizione rana){
 
-  //RILEVA SE LA RANA SI TROVA NELLA COORDINATA VERTICALE DELLE TANE
   if (rana.y == COORDINATA_TANE_Y){
 
-    //RILEVA SE LA RANA E' IN UNA DELLE DUE COORDINATE CHE APPARTENGONO ALLA TANA
     if (rana.x==PRIMA_TANA_X1 || rana.x==PRIMA_TANA_X2)
       return 1;
 
@@ -407,11 +383,10 @@ int rilevaTana(struct posizione rana){
 
 
 /**
- * @brief CONTROLLO CONDIZIONI DI FINE PARTITA (TANE O VITE ESAURITE)
+ * @brief Tells whether the game is over: no lives or no dens left
  * 
- * @param playerInfo  STRUTTURA CHE CONTIENE I DATI DEL GIOCATORE
- * @return true       RENDE TRUE SE VITE O TANE TERMINATE
- * @return false      FALSE SE RIMANGONO ANCORA VITE O TANE
+ * @param playerInfo State of the player
+ * @return true if it is over
  */
 bool checkFinePartita(struct gameInfo playerInfo){
   if(playerInfo.vite==0 || playerInfo.taneRimaste==0)
@@ -421,16 +396,16 @@ bool checkFinePartita(struct gameInfo playerInfo){
 
 
 /**
- * @brief CALCOLO PUNTEGGIO DOPO TERMINAZIONE MANCHE
+ * @brief Takes away a life or a den after a round
  * 
- * @param playerInfo  STRUTTURA CHE CONTIENE I DATI DEL GIOCATORE
+ * @param playerInfo State of the player
  */
 void calcolaViteETane(struct gameInfo *playerInfo){
-  if(playerInfo->segnaliManche.ranaMorta==true)           //VITA RIMOSSA SE RANA MORTA
+  if(playerInfo->segnaliManche.ranaMorta==true)
     playerInfo->vite--;
-  else if(playerInfo->segnaliManche.tempoScaduto==true)   //VITA RIMOSSA SE  TEMPO SCADUTO
+  else if(playerInfo->segnaliManche.tempoScaduto==true)
     playerInfo->vite--;
-  else if(playerInfo->segnaliManche.tanaChiusa==true){    //DECREMENTO TANE RIMASTE SE TANA RAGGIUNTA E REGISTRO ID TANA
+  else if(playerInfo->segnaliManche.tanaChiusa==true){
     playerInfo->taneRimaste--;
     /* Dens are numbered 1 to 5, schemaTane is indexed 0 to 4. Only the flag was
        checked here, never the value used as the index. */
@@ -441,27 +416,27 @@ void calcolaViteETane(struct gameInfo *playerInfo){
 
 
 /**
- * @brief CONTROLLA SE VI SONO LE CONDIZIONI NECESSARIE PER TERMINARE LA MANCHE
+ * @brief Checks whether the round is over
  * 
- * @param playerInfo        STRUTTURA CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
- * @param segnaliCollisioni STRUTTURA CHE CONTIENE LE INFORMAZIONI RIGUARDO LE COLLISIONI
- * @return int              ROUND_RUNNING, ROUND_TIME_OVER, ROUND_FROG_DEAD, or the number of the den reached, 1 to 5
+ * @param playerInfo State of the player
+ * @param segnaliCollisioni The signals
+ * @return ROUND_RUNNING, ROUND_TIME_OVER, ROUND_FROG_DEAD, or the number of the den reached, 1 to 5
  */
 int controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollisioni){
 
-  if(segnaliCollisioni.ranaAnnegata)            //RANA ANNEGATA FA TERMINARE LA MANCHE
+  if(segnaliCollisioni.ranaAnnegata)
     return ROUND_FROG_DEAD;
-  else if(segnaliCollisioni.idTanaChiusa>0)     //TANA CHIUSA FA TERMINARE LA MANCHE
+  else if(segnaliCollisioni.idTanaChiusa>0)
     return segnaliCollisioni.idTanaChiusa;
-  else if(playerInfo.tempoResiduo==0)           //TEMPO SCADUTO FA TERMINARE LA MANCHE
+  else if(playerInfo.tempoResiduo==0)
     return ROUND_TIME_OVER;
 
-  return ROUND_RUNNING;                         //MANCHE PROSEGUE NORMALMENTE
+  return ROUND_RUNNING;
 }
 
 
 /**
- * @brief Records how the manche ended
+ * @brief Records how the round ended
  * 
  * @param segnaliManche Where the flags are set
  * @param outcome       The value controlloFineManche returned
@@ -479,22 +454,20 @@ void set_round_outcome(struct segnaliManche *segnaliManche, int outcome){
 
 
 /**
- * @brief AGGIORNA LA STRUTTURA DATI CONTENENTE LE COORDINATE DEGLI OGGETTI CHE SI MUOVONO SULLA MAPPA
+ * @brief Stores an entity in its slot
  * 
- * @param valore_letto      The object that has just moved
- * @param posizioni_entita  CONTIENE LE COORDINATE DEGLI OGGETTI CHE SI MUOVONO SULLA MAPPA
+ * @param valore_letto The entity that has just moved
+ * @param posizioni_entita Slot 0 the frog, 1 its projectile, 2-4 plant projectiles, 5-7 plants, 8-15 crocodiles
  */
 void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni_entita[NUMERO_ENTITA]){
 
-  //AGGIORNA COORDINATE RANA
   if(valore_letto.idOggetto==ID_RANA){         
     posizioni_entita[0]=valore_letto;
   }
-  //AGGIORNA COORDINATE PROIETTILE RANA
   else if(valore_letto.idOggetto==ID_PROIETTILE_RANA){
     posizioni_entita[1]=valore_letto;
   }
-  //AGGIORNA COORDINATE PROIETTILI PIANTA
+  /* plant projectiles, from the last plant to the first */
   else if(valore_letto.idOggetto>=ID_PROIETTILE_PIANTA_1 && valore_letto.idOggetto<=ID_PROIETTILE_PIANTA_3){
     for (int id=ID_PROIETTILE_PIANTA_3, indice=2; id >= ID_PROIETTILE_PIANTA_1; id--, indice++){
       if (valore_letto.idOggetto==id){
@@ -502,7 +475,6 @@ void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni
       }
     }
   }
-  //AGGIORNA COORDINATE PIANTE
   else if(valore_letto.idOggetto>=ID_PIANTA_1 && valore_letto.idOggetto<=ID_PIANTA_3){
     for (int id=ID_PIANTA_1, indice=5; id <= ID_PIANTA_3; id++, indice++){
       if (valore_letto.idOggetto==id){
@@ -510,7 +482,7 @@ void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni
       }
     }
   }
-  //AGGIORNA COORDINATE COCCODRILLI
+  /* the slot of a crocodile depends on its lane */
   else if(valore_letto.idOggetto==ID_SPAZIO_VUOTO || (valore_letto.idOggetto>=ID_BUONO_DX && valore_letto.idOggetto<=ID_NEMICO_SX)){
     for (int y=Y_PRIMOFLUSSO, indice=8; y >= Y_OTTAVOFLUSSO; y-=3, indice++){
       if (valore_letto.y==y){
@@ -522,22 +494,21 @@ void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni
 
 
 /**
- * @brief AGGIORNA LA STRUTTURA DATI CHE REGISTRA LE COLLISIONI TRA OGGETTI 
- *        E SI OCCUPA DI AGGIORNARE IL PUNTEGGIO DEL GIOCATORE IN FUNZIONE DEGLI EVENTI
+ * @brief Finds the collisions, sets the signals and updates the score
  * 
- * @param posizioni_entita  CONTIENE LE COORDINATE DEGLI OGGETTI CHE SI MUOVONO SULLA MAPPA
- * @param segnaliCollisioni CONTIENE LE INFORMAZIONI RIGUARDO LE COLLISIONI
- * @param playerInfo        CONTIENE LE INFORMAZIONI DEL GIOCATORE.
+ * @param posizioni_entita The entities
+ * @param segnaliCollisioni The signals
+ * @param playerInfo State of the player
  */
 void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo){
 
-  //CONTROLLA SE LA RANA VIENE TRASPORTATA DA UN COCCODRILLO
+  /* is a crocodile carrying the frog? */
   segnaliCollisioni->idCoccodrilloTrasportoRana=-1;
   for (int i = 8; i <= 15; i++)
   {
     if(isSopraCoccodrillo(posizioni_entita[i], posizioni_entita[0])){
 
-      //RANA ANNEGA SE E' SOPRA UN COCCODRILLO CHE SI IMMERGE
+      /* the crocodile is under water */
       if(posizioni_entita[i].idOggetto==ANNEGA_RANA){
         segnaliCollisioni->ranaAnnegata=true;
       }
@@ -545,8 +516,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
         segnaliCollisioni->idCoccodrilloTrasportoRana=i-7;
         segnaliCollisioni->x_ranaSalita=posizioni_entita[0].x;
 
-        //PUNTI PROGRESSO FLUSSO RAGGIUNTO
-        //ATTRIBUISCE I PUNTI PROGRESSO E SEGNALA IL LORO RAGGIUNGIMENTO PER SOMMARLI UNA SOLA VOLTA
+        /* points for a lane, once for each lane */
         for (int y = START_Y_RANA-PASSOY, index=0; index < 8; y-=PASSOY, index++)
         {
           if(posizioni_entita[0].y == y && !segnaliCollisioni->flagPuntiProgresso[index]){
@@ -557,16 +527,16 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
       }
     }
   }
-  //RANA ANNEGA SE CADE IN ACQUA
+  /* the frog is in the water */
   if(segnaliCollisioni->idCoccodrilloTrasportoRana==-1 && posizioni_entita[0].y <= 32 && posizioni_entita[0].y >= 11){
     segnaliCollisioni->ranaAnnegata=true;
   }
-  //SE IL PROIETTILE NON E' STATO SPARATO O E' STATO RESETTATO, SI PONE A FALSE IL BOOLEANO
+  /* the frog's projectile is hidden: clear its signal */
   if(posizioni_entita[1].y==-1){
     segnaliCollisioni->disattivaProiettileRana=false;
   }
   
-  //SE PROIETTILE COLLIDE CON COCCODRILLO BUONO VIENE DISTRUTTO
+  /* a good crocodile stops the frog's projectile */
   for (int i = 8; i <= 15; i++)
   {
     if(posizioni_entita[i].idOggetto==ID_BUONO_DX || posizioni_entita[i].idOggetto==ID_BUONO_SX)
@@ -574,11 +544,11 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
         if(posizioni_entita[1].x+2 >= posizioni_entita[i].x && posizioni_entita[1].x+2 <= posizioni_entita[i].x+14)
           segnaliCollisioni->disattivaProiettileRana=true;
   }
-  //SE IL COCCODRILLO E' GIA' STATO CONVERTITO IN BUONO SI REINIZIALIZZANO I PARAMETRI. nemicoColpito E' IL FLUSSO 1..8, IL SUO COCCODRILLO STA NELLO SLOT FLUSSO+7
+  /* the enemy hit has turned good: clear the signal. The crocodile of lane n is in slot n+7 */
   if(segnaliCollisioni->nemicoColpito>=1 && segnaliCollisioni->nemicoColpito<=8 && posizioni_entita[segnaliCollisioni->nemicoColpito+7].tipo==1){
     segnaliCollisioni->nemicoColpito=INIT_VAL;
   }
-  //SE PROIETTILE COLLIDE CON COCCODRILLO NEMICO QUESTO DIVIENE BUONO
+  /* the frog's projectile turns an enemy into a good crocodile */
   for (int i = 8; i <= 15; i++)
   {
     if(posizioni_entita[i].idOggetto==ID_NEMICO_DX || posizioni_entita[i].idOggetto==ID_NEMICO_SX)
@@ -588,14 +558,14 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
           segnaliCollisioni->nemicoColpito=i-7;
         }
   }
-  //SE PROIETTILE DI PIANTA HA COLLISO VENGONO REINIZIALIZZATI I PARAMETRI. I PROIETTILI SI NASCONDONO CON y=-1
+  /* the plant projectile that was hit is hidden: clear the signal */
   for (int i = 2; i < 5; i++)
   {
     if(posizioni_entita[i].idOggetto==segnaliCollisioni->idProiettilePiantaColliso && posizioni_entita[i].y==-1){
       segnaliCollisioni->idProiettilePiantaColliso=INIT_VAL;
     }
   }
-  //SE PROIETTILE DI RANA E PIANTA COLLIDONO, ENTRAMBI SI DISTRUGGONO. UN PROIETTILE DI RANA FUORI MAPPA (y<0) NON COLLIDE
+  /* the frog's projectile and a plant's destroy each other. A hidden one, y<0, hits nothing */
   for (int indice=2; indice<5; indice++){
       
       if(posizioni_entita[1].y >= 0 && posizioni_entita[1].y == posizioni_entita[indice].y){
@@ -605,7 +575,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
         }
       }
   } 
-  //SE PROIETTILE DI PIANTA COLPISCE RANA, RANA ANNEGA E PROIETTILE DISTRUTTO
+  /* a plant's projectile kills the frog */
   for (int id=ID_PROIETTILE_PIANTA_3, indice=2; id >= ID_PROIETTILE_PIANTA_1; id--, indice++){
       if(posizioni_entita[0].y == posizioni_entita[indice].y){
         if(posizioni_entita[0].x+2 == posizioni_entita[indice].x){
@@ -614,7 +584,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
         }
       }
   } 
-  //SE RANA COLPISCE PIANTA RANA MUORE
+  /* touching a plant kills the frog */
   for (int indice=5; indice < 8; indice++){
       if(posizioni_entita[indice].y > posizioni_entita[0].y && posizioni_entita[indice].y <= posizioni_entita[0].y+2){
         if(posizioni_entita[indice].x==posizioni_entita[0].x){
@@ -622,7 +592,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
         }
       }
   } 
-  //SE RANA COLPISCE PIANTA CON PROIETTILE ESSA MUORE
+  /* the frog's projectile kills a plant */
   for (int indice=5; indice < 8; indice++){
       if(posizioni_entita[indice].y == posizioni_entita[1].y){
         if(posizioni_entita[indice].x+2==posizioni_entita[1].x){
@@ -631,7 +601,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
         }
       }
   } 
-  //SE LA PIANTA E' STATA COLPITA SI RIPRISTINANO LE VARIABILI E RANA +2 PUNTI
+  /* the plant killed is hidden: clear the signal and give the points */
   /* idPiantaUccisa holds a plant object id, or INIT_VAL (-100) when no plant
      was hit. With INIT_VAL the index below evaluated to -106. */
   if(segnaliCollisioni->idPiantaUccisa>=ID_PIANTA_1 && segnaliCollisioni->idPiantaUccisa<=ID_PIANTA_3
@@ -639,7 +609,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
     segnaliCollisioni->idPiantaUccisa=INIT_VAL;
     playerInfo->punteggio+=2000;
   }
-  //RANA ANNEGA SE ENTRA IN TANA GIA' CHIUSA E PERDE 2 PUNTI
+  /* a den already closed kills the frog, an open one gives points */
   segnaliCollisioni->idTanaChiusa=rilevaTana(posizioni_entita[0]);
   /* rilevaTana returns -1 whenever the frog is not in a den, which is most of
      the time, so schemaTane was read two elements before its start on almost
@@ -647,25 +617,23 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct 
   if(segnaliCollisioni->idTanaChiusa>=1 && segnaliCollisioni->idTanaChiusa<=5){
     if(playerInfo->schemaTane[segnaliCollisioni->idTanaChiusa-1]==1)
       segnaliCollisioni->ranaAnnegata=true;
-    //2 PUNTI SE ENTRA IN UNA TANA APERTA
     else
       playerInfo->punteggio+=2000;
   }
 
-  //PUNTI PROGRESSO IN FUNZIONE DEL TEMPO TRASCORSO FUORI DAL PRATO DI PARTENZA
-  //ATTRIBUISCE I PUNTI PROGRESSO E SEGNALA IL LORO RAGGIUNGIMENTO PER SOMMARLI UNA SOLA VOLTA
+  /* points for the time alive away from the start, once each */
   if(posizioni_entita[0].y<START_Y_RANA){
-    //SE RANA SOPPRAVVIVE PER 10 SEC 
+    /* 10 seconds */
     if(playerInfo->tempoResiduo/ISTANTE==TEMPO_MANCHE-10 && !segnaliCollisioni->flagPuntiProgresso[8]){
       segnaliCollisioni->flagPuntiProgresso[8]=true;
       playerInfo->punteggio+=500;
     }
-    //SE RANA SOPPRAVVIVE PER 20 SEC
+    /* 20 seconds */
     else if(playerInfo->tempoResiduo/ISTANTE==TEMPO_MANCHE-20 && !segnaliCollisioni->flagPuntiProgresso[9]){
       segnaliCollisioni->flagPuntiProgresso[9]=true;
       playerInfo->punteggio+=500;
     }
-    //SE RANA SOPPRAVVIVE PER ALMENO META' DEL TEMPO
+    /* half of the time */
     else if(playerInfo->tempoResiduo/ISTANTE==TEMPO_MANCHE/2 && !segnaliCollisioni->flagPuntiProgresso[10]){
       segnaliCollisioni->flagPuntiProgresso[10]=true;
       playerInfo->punteggio+=1000;

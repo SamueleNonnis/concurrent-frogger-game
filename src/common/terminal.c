@@ -13,9 +13,9 @@ static const char SEQUENZE_USCITA[] = "\033[?1049l\033[0m\033[?25h";
 
 
 /**
- * @brief GESTORE DI SIGINT E SIGTERM
+ * @brief Handles SIGINT and SIGTERM: stops the entities, restores the terminal and exits
  *
- * @param segnale  NUMERO DEL SEGNALE RICEVUTO
+ * @param segnale The signal received
  */
 static void terminaSuSegnale(int segnale) {
 
@@ -36,7 +36,7 @@ static void terminaSuSegnale(int segnale) {
 
 
 /**
- * @brief INSTALLA IL GESTORE DI SIGINT E SIGTERM. VA CHIAMATA PRIMA DI initscr()
+ * @brief Installs the handler of SIGINT and SIGTERM. To be called before initscr()
  */
 void installaGestoreSegnali() {
 

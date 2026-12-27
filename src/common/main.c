@@ -5,56 +5,54 @@ int main(){
     /* ERR is the ncurses "no key read" value. The loop below tests this
        variable before getch() ever assigns it, so it must start at something
        that is not QUIT, or the game can exit before drawing anything. */
-    int tastoPremuto = ERR;                                         //CONTIENE IL VALORE DEL TASTO PREMUTO DALL'UTENTE
-    struct gameInfo playerInfo;                                     //STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI SUL GIOCATORE
+    int tastoPremuto = ERR;
+    struct gameInfo playerInfo;
     
-    installaGestoreSegnali();                                       //ARMA LA CHIUSURA SU SIGINT E SIGTERM, PRIMA CHE NCURSES PRENDA IL TERMINALE
-    initscr();                                                      //INIZIALIZZA SCHERMO NCURSES
-    gameColors();                                                   //INIZIALIZZA COLORI
-    noecho();                                                       //DISABILITA STAMPA CARATTERI INSERITI DA TASTIERA
-    curs_set(0);                                                    //NASCONDE CURSORE
-    refresh();                                                      //AGGIORNA SCHERMO
+    installaGestoreSegnali();                                       /* before initscr, which takes the terminal */
+    initscr();
+    gameColors();
+    noecho();
+    curs_set(0);
+    refresh();
 
-    WINDOW *infoWin=newwin(MAXY, MAXX, 0, 0);                       //CREA FINESTRA UTILIZZATA PER VISUALIZZARE INFORMAZIONI DI GIOCO
-    WINDOW *gameBox=subwin(infoWin, MAXY-4, MAXX, 4, 0);            //CREA FINESTRA UTILIZZATA PER VISUALIZZARE L'AREA DI GIOCO
-    if (infoWin == NULL || gameBox == NULL) {                       //SENZA FINESTRE IL GIOCO NON SI VEDE
+    WINDOW *infoWin=newwin(MAXY, MAXX, 0, 0);                       /* info bar */
+    WINDOW *gameBox=subwin(infoWin, MAXY-4, MAXX, 4, 0);            /* game area */
+    if (infoWin == NULL || gameBox == NULL) {
         endwin();
         perror("ERRORE CREAZIONE FINESTRE");
         exit(1);
     }
 
-    while (tastoPremuto != QUIT)                                    //CICLO FINO A QUANDO L'UTENTE PREME TASTO PER TERMINARE IL PROGRAMMA
+    while (tastoPremuto != QUIT)
     {
-        initPlayerInfo(&playerInfo);                                //INIZIALIZZA STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI SUL GIOCATORE
+        initPlayerInfo(&playerInfo);
         
-        ripristinaFinestre(infoWin, gameBox);                       //RIPORTA LE FINESTRE ALLA DIMENSIONE INIZIALE DOPO UN RIDIMENSIONAMENTO
-        stampaSfondo(gameBox, "benvenuto", NULL);                   //STAMPA SPRITE PER LA SCHERMATA DI BENVENUTO
+        ripristinaFinestre(infoWin, gameBox);
+        stampaSfondo(gameBox, "benvenuto", NULL);
         
         /* Drop keys pressed during the end of game screen. Cannot fail after initscr. */
         (void)flushinp();
-        tastoPremuto = getch();                                     //REGISTRA TASTO PREMUTO DALLÌ'UTENTE
+        tastoPremuto = getch();
 
-        if(tastoPremuto == SPAZIO){                                 //SE L'UTENTE AVVIA UNA MANCHE
+        if(tastoPremuto == SPAZIO){
 
-            //MASSIMO 5 CICLI (5 VITE, 5 TANE)
-            while (!checkFinePartita(playerInfo)){                  //CICLO CON CHECK DELLE CONDIZIONI DI FINE PARTITA AD OGNI ITERAZIONE
+            while (!checkFinePartita(playerInfo)){
 
-                initSegnaliManche(&playerInfo.segnaliManche);       //INIZIALIZZA I SEGNALI UTILIZZATI PER GESTIRE LO STATO DELLA MANCHE
+                initSegnaliManche(&playerInfo.segnaliManche);
                 
                 /* Drop keys pressed while no frog was reading. Cannot fail after initscr. */
                 (void)flushinp();
-                run_round(&playerInfo, infoWin, gameBox);           //GIOCA UNA MANCHE: OGNI VERSIONE LA SCRIVE A MODO SUO, CON I PROCESSI O CON I THREAD
+                run_round(&playerInfo, infoWin, gameBox);           /* each version has its own, with processes or with threads */
 
-                calcolaViteETane(&playerInfo);                      //CALCOLA IL PUNTEGGIO DOPO LA FINE DI OGNI MANCHE
+                calcolaViteETane(&playerInfo);
 
-                graficaFineManche(infoWin, gameBox, playerInfo);    //STAMPA LA SCHERMATA CHE MOSTRA L'ESITO DELLA MANCHE
+                graficaFineManche(infoWin, gameBox, playerInfo);
             }   
 
-            //QUANDO VITE TERMINATE, O TUTTE LE TANE CHIUSE, SI STAMPA IL PUNTEGGIO DI FINE PARTITA E IL GIOCO RIPARTE
+            /* no lives or no dens left: show the score, then the welcome screen again */
             graficaFinePartita(gameBox, playerInfo);
         }                              
     }
-                                                                    //(UTENTE HA TERMINATO IL PROGRAMMA, TASTO Q PREMUTO)
-    endwin();                                                       //CHIUSURA FINESTRA                                      
-    exit(0);                                                        //TERMINO IL PROGRAMMA
+    endwin();
+    exit(0);
 }

@@ -1,22 +1,22 @@
 #include "game.h"
 
 /**
- * @brief STAMPA L'AREA DI GIOCO E ALTRE SCHERMATE
+ * @brief Draws the game area or one of the screens
  * 
- * @param finestra    PUNTATORE FINESTRA PER STAMPA AREA DI GIOCO O SCHERMATE DI GIOCO
- * @param sfondo      PUNTATORE PER PASSAGGIO ID SFONDO
- * @param schemaTane  SCHEMA PER TENERE TRACCIA DI QUALI TANE DEVONO ESSERE CHIUSE
+ * @param finestra The window to draw in
+ * @param sfondo Name of the background
+ * @param schemaTane 1 for each den to close, NULL for a screen
  */
 void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){        
   
-  int index=0, y=0, x=0;                        //INDICI E COORDINATE PER DISEGNARE LE SPRITE SULLO SCHERMO
+  int index=0, y=0, x=0;
 
-  //PULIZIA FINESTRA                              
+  /* clear the window */
   for (y= 1; y <= Y_PLAYGROUND; y++)            
     for (x = 1; x <= X_PLAYGROUND; x++)
       mvwprintw(finestra,y, x, " ");            
 
-  //STAMPA LA SPRITE PER L'AREA DI GIOCO
+  /* game area */
   if(strcmp(sfondo, "playGround")==0){        
     for (y=1; y <= Y_PLAYGROUND; y++){
       for (x = 0; x <= X_PLAYGROUND; x++){
@@ -58,7 +58,6 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
           mvwprintw(finestra,y, x, "_");
           wattroff(finestra, COLOR_PAIR(1) | A_REVERSE);
         }
-        //else if(y==24 && x%5==0){mvwprintw(finestra,y, x, "#");} //PER DEBUG
         else if(y==34){
           wattron(finestra, COLOR_PAIR(0));
           mvwprintw(finestra,y, x, "_");
@@ -76,7 +75,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
       mvwprintw(finestra,y, X_PLAYGROUND, "\n");
     }
 
-    //CHIUSURA TANE GIA' RAGGIUNTE
+    /* close the dens already reached */
     for (x = 11, y=COORDINATA_TANE_Y, index=0; index<5; x+=25, index++){
         if(schemaTane[index]==1){
             char *riga="XXXXXXXXXX";
@@ -87,7 +86,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
         }
     } 
   }
-  //STAMPA LA SPRITE PER LA SCHERMATA INIZIALE ALL'APERTURA DEL GIOCO
+  /* welcome screen */
   else if(strcmp(sfondo, "benvenuto")==0){
     y=10; x=38;
 
@@ -105,7 +104,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
     wrefresh(finestra);
 
   }
-  //STAMPA LA SPRITE PER LA SCHERMATA DI VITTORIA
+  /* victory screen */
   else if(strcmp(sfondo, "vittoria")==0){
     y=10; x=44;
     do{
@@ -119,7 +118,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
     wrefresh(finestra);
 
   }
-  //STAMPA LA SPRITE PER LA SCHERMATA DI SCONFITTA
+  /* defeat screen */
   else if(strcmp(sfondo, "sconfitta")==0){
     y=10; x=38;
     do{
@@ -132,7 +131,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
     box(finestra, 0, 0);
     wrefresh(finestra);
   }  
-  //STAMPA LA SPRITE PER LA SCHERMATA IN CASO DI MORTE DELLA RANA
+  /* the frog is dead */
   else if(strcmp(sfondo, "ranaMorta")==0){
     y=10; x=37;
     do{
@@ -144,7 +143,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
     box(finestra, 0, 0);
     wrefresh(finestra);
   } 
-  //STAMPA LA SPRITE PER LA SCHERMATA IN CASO DI TEMPO SCADUTO
+  /* the time is over */
   else if(strcmp(sfondo, "tempoScaduto")==0){
     y=10; x=35;
     do{
@@ -156,7 +155,7 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
     box(finestra, 0, 0);
     wrefresh(finestra);
   } 
-  //STAMPA LA SPRITE PER LA SCHERMATA IN CASO DI TANA RAGGIUNTA
+  /* a den has been reached */
   else if(strcmp(sfondo, "tanaChiusa")==0){
     y=10; x=43;
     do{
@@ -173,25 +172,25 @@ void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]){
 
 
 /**
- * @brief STAMPA LE INFORMAZIONI DI GIOCO SULLA FINESTRA APPOSITA
+ * @brief Draws the info bar
  * 
- * @param finestra    PUNTATORE FINESTRA PER STAMPA INFORMAZIONI DI GIOCO
- * @param playerInfo  STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
- * @param notice      Extra line of the bar, NULL for none
+ * @param finestra The window to draw in
+ * @param playerInfo State of the player
+ * @param notice Extra line of the bar, NULL for none
  */
 void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo, const struct notice *notice){
 
-  //RIPULISCE LA FINESTRA
+  /* clear the window */
   for (int y = 1; y <= 3; y++)                                
     for (int x = 1; x <= X_PLAYGROUND; x++) 
       mvwprintw(finestra, y, x, " ");
     
-  //STAMPA BARRA DI AVANZAMENTO DEL TEMPO
+  /* time bar */
   mvwprintw(finestra, 3, 14, "[");
   int num_caratteri = (int)((playerInfo.tempoResiduo/ISTANTE) * 115 / TEMPO_MANCHE);
   int colore;
   for (int i = 0; i < num_caratteri; i++) {
-    //BARRA DEL TEMPO CAMBIA COLORE MAN MANO CHE SI ESAURISCE IL TEMPO
+    /* green, yellow from half of the time, red from a quarter */
     if(playerInfo.tempoResiduo/ISTANTE > TEMPO_MANCHE/2) 
       colore=1;
     if((playerInfo.tempoResiduo/ISTANTE <=  TEMPO_MANCHE/2))
@@ -209,7 +208,7 @@ void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo, const struct notic
     mvwprintw(finestra, 3, 15 + i, " ");
   mvwprintw(finestra, 3, 130, "]");
 
-  //STAMPA SPRITE PER MOSTRARE VITE RIMANENTI
+  /* lives left */
   if (playerInfo.vite != 0) {
     mvwprintw(finestra, 1, X_PLAYGROUND - ((LUNGHEZZA_VITA + 1) * playerInfo.vite) - 2, "|");
     for (int index = 0, x = X_PLAYGROUND - ((LUNGHEZZA_VITA + 1) * playerInfo.vite); index < playerInfo.vite; index++, x += LUNGHEZZA_VITA + 1) {
@@ -219,16 +218,14 @@ void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo, const struct notic
     }
   }
 
-  //STAMPA IL NUMERO DI TANE RIMANENTI
+  /* dens left after this one */
   if(playerInfo.taneRimaste-1!=1)
     mvwprintw(finestra, 1, 1, "[%d TANE RIMASTE]", playerInfo.taneRimaste - 1);
   else
     mvwprintw(finestra, 1, 1, "[%d TANA RIMASTA]", playerInfo.taneRimaste - 1);
 
-  //STAMPA IL PUNTEGGIO
   mvwprintw(finestra, 1, X_PLAYGROUND / 2 - 5, "[SCORE: %d]", playerInfo.punteggio);
 
-  //STAMPA IL TEMPO RESIDUO IN SECONDI
   mvwprintw(finestra, 3, 1, "[TIME: %ds]", playerInfo.tempoResiduo/ISTANTE);
 
   if(notice != NULL){
@@ -241,20 +238,17 @@ void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo, const struct notic
 
 
 /**
- * @brief STAMPA UNA SPRITE DI UNA ENTITA DI GIOCO SULLA FINESTRA DI GIOCO
+ * @brief Draws the sprite of an entity
  * 
- * @param finestra  PUNTATORE ALLA FINESTRA DI GIOCO
- * @param entita    STRUTTURA DATI CHE CONTIENE IL TIPO E LE COORDINATE DELL'OGGETTO DA STAMPARE
+ * @param finestra The window to draw in
+ * @param entita The entity
  */
 void stampaSprite(WINDOW* finestra, struct posizione entita){
 
-  //INIZIALIZZAZIONE COORDINATE PER LA STAMPA E VARIABILE PER IL COLORE DELL'OGGETTO
   int y = entita.y, x = entita.x, colore; 
 
-  //STAMPA LA SPRITE CORRISPONDENTE ALL'ID DELL'OGGETTO
   switch (entita.idOggetto) {
 
-    //STAMPA SPRITE RANA
     case ID_RANA:
       if(y>=35 || y<=10)
         colore=1;
@@ -273,7 +267,6 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,COLOR_PAIR(colore));
       break;
 
-    //STAMPA SPRITE COCCODRILLO BUONO RIVOLTO A DESTRA
     case ID_BUONO_DX:
       wattron(finestra,COLOR_PAIR(4));
       mvwprintw(finestra, y, x,   " \\     \\       ");
@@ -282,7 +275,6 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,COLOR_PAIR(4));
       break;
 
-    //STAMPA SPRITE COCCODRILLO BUONO RIVOLTO A SINISTRA
     case ID_BUONO_SX:
       wattron(finestra,COLOR_PAIR(4));
       mvwprintw(finestra, y, x,   "       /     / ");
@@ -291,7 +283,6 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,COLOR_PAIR(4));
       break;
 
-    //STAMPA SPRITE COCCODRILLO NEMICO RIVOLTO A DESTRA
     case ID_NEMICO_DX:
       wattron(finestra,COLOR_PAIR(5));
       mvwprintw(finestra, y, x,   " \\     \\       ");
@@ -300,7 +291,6 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,COLOR_PAIR(5));
       break;
 
-    //STAMPA SPRITE COCCODRILLO NEMICO RIVOLTO A SINISTRA
     case ID_NEMICO_SX:
       wattron(finestra,COLOR_PAIR(5));
       mvwprintw(finestra, y, x,   "       /     / ");
@@ -309,7 +299,6 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,COLOR_PAIR(5));
       break;
 
-    //STAMPA SPRITE PROIETTILE
     case ID_PROIETTILE_RANA:
     case ID_PROIETTILE_PIANTA_1:
     case ID_PROIETTILE_PIANTA_2:
@@ -327,7 +316,6 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,COLOR_PAIR(colore));
       break;
 
-    //STAMPA SPRITE PIANTA
     case ID_PIANTA_1:
     case ID_PIANTA_2:
     case ID_PIANTA_3:
@@ -338,7 +326,7 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
       wattroff(finestra,A_REVERSE);
       break;
 
-    //STAMPA UNO SPAZIO VUOTO UTILE PER L'EFFETTO DI IMMERSIONE DEL COCCODRILLO
+    /* a diving crocodile blinks between its sprite and this blank */
     case ID_SPAZIO_VUOTO:
       wattron(finestra, COLOR_PAIR(4));
       mvwprintw(finestra, y, x, "               ");
@@ -355,10 +343,10 @@ void stampaSprite(WINDOW* finestra, struct posizione entita){
 
 
 /**
- * @brief RIPORTA LE FINESTRE ALLA DIMENSIONE INIZIALE QUANDO IL TERMINALE TORNA A CONTENERLE
- *
- * @param infoWin     PUNTATORE FINESTRA PER STAMPA INFORMAZIONI DI GIOCO
- * @param gameBox     PUNTATORE FINESTRA PER STAMPA SPRITE E AREA DI GIOCO
+ * @brief Restores the size of the windows when the terminal is large enough again
+ * 
+ * @param infoWin The info bar
+ * @param gameBox The game area
  */
 void ripristinaFinestre(WINDOW* infoWin, WINDOW* gameBox){
 
@@ -377,108 +365,106 @@ void ripristinaFinestre(WINDOW* infoWin, WINDOW* gameBox){
 
 
 /**
- * @brief PROCEDURA CHE RACCOGLIE TUTTE LE PROCEDURE CHE SI OCCUPANO DI DISEGNARE OGGETTI O INFORMAZIONI SU SCHERMO
+ * @brief Draws the info bar, the game area and the entities
  * 
- * @param infoWin           PUNTATORE FINESTRA PER STAMPA INFORMAZIONI DI GIOCO
- * @param gameBox           PUNTATORE FINESTRA PER STAMPA SPRITE E AREA DI GIOCO
- * @param posizioni_entita  STRUTTURA DATI CHE CONTIENE LE COORDINATE DEGLI OGGETTI CHE SI SPOSTANO SULLO SCHERMO
- * @param playerInfo        STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
- * @param notice            Extra line of the info bar, NULL for none
+ * @param infoWin The info bar
+ * @param gameBox The game area
+ * @param posizioni_entita The entities
+ * @param playerInfo State of the player
+ * @param notice Extra line of the info bar, NULL for none
  */
 void aggiornaGrafica(WINDOW* infoWin, WINDOW* gameBox, struct posizione posizioni_entita[NUMERO_ENTITA], struct gameInfo playerInfo, const struct notice *notice){
-  ripristinaFinestre(infoWin, gameBox);                       //RIPORTA LE FINESTRE ALLA DIMENSIONE INIZIALE DOPO UN RIDIMENSIONAMENTO
+  ripristinaFinestre(infoWin, gameBox);
   
-  stampaInfo(infoWin, playerInfo, notice);                    //STAMPA INFORMAZIONI DI GIOCO SU FINESTRA ADEGUATA
-  box(infoWin, 0, 0);                                         //STAMPA IL BORDO DELLA FINESTRA PER LE INFORMAZIONI DI GIOCO
-  wrefresh(infoWin);                                          //AGGIORNA FINESTRA INFORMAZIONI
-  stampaSfondo(gameBox, "playGround", playerInfo.schemaTane); //STAMPA SPRITE AREA DI GIOCO SU FINESTRA ADEGUATA
+  stampaInfo(infoWin, playerInfo, notice);
+  box(infoWin, 0, 0);
+  wrefresh(infoWin);
+  stampaSfondo(gameBox, "playGround", playerInfo.schemaTane);
   
   for (int index = NUMERO_ENTITA-1; index >= 0; index--)      
-    stampaSprite(gameBox, posizioni_entita[index]);           //STAMPA TUTTI GLI OGGETTI IN MOVIMENTO SULLA MAPPA
+    stampaSprite(gameBox, posizioni_entita[index]);           /* the frog is the last, so it is on top */
 
-  box(gameBox, 0, 0);                                         //STAMPA BORDO DELL'AREA DI GIOCO
-  wrefresh(gameBox);                                          //AGGIORNA LA FINESTRA PER L'AREA DI GIOCO
+  box(gameBox, 0, 0);
+  wrefresh(gameBox);
 }
   
 
 
 /**
- * @brief STAMPA UNA SCHERMATA CHE INDICA IL MOTIVO DELLA FINE DELLA MANCHE
+ * @brief Shows why the round has ended
  * 
- * @param infoWin     PUNTATORE FINESTRA PER STAMPA INFORMAZIONI DI GIOCO
- * @param gameBox     PUNTATORE FINESTRA PER STAMPA SPRITE E AREA DI GIOCO
- * @param playerInfo  STRUTTURA CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
+ * @param infoWin The info bar
+ * @param gameBox The game area
+ * @param playerInfo State of the player
  */
 void graficaFineManche(WINDOW* infoWin, WINDOW* gameBox, struct gameInfo playerInfo){
   
-  clear();                                        //RIPULISCE LO LA FINESTRA
-  refresh();                                      //REFRESH
-  ripristinaFinestre(infoWin, gameBox);           //RIPORTA LE FINESTRE ALLA DIMENSIONE INIZIALE DOPO UN RIDIMENSIONAMENTO
+  clear();
+  refresh();
+  ripristinaFinestre(infoWin, gameBox);
 
-  stampaInfo(infoWin, playerInfo, NULL);          //STAMPA INFORMAZIONI DI GIOCO
+  stampaInfo(infoWin, playerInfo, NULL);
   if(playerInfo.segnaliManche.ranaMorta)
-    stampaSfondo(gameBox, "ranaMorta", NULL);     //STAMPA SCHERMATA CHE INDICA LA PERDITA DI UNA VITA
+    stampaSfondo(gameBox, "ranaMorta", NULL);
   
   else if(playerInfo.segnaliManche.tempoScaduto)
-    stampaSfondo(gameBox, "tempoScaduto", NULL);  //STAMPA SCHERMATA CHE INDICA LA FINE DEL TEMPO CONCESSO PER LA MANCHE
+    stampaSfondo(gameBox, "tempoScaduto", NULL);
   
   else if(playerInfo.segnaliManche.tanaChiusa)
-    stampaSfondo(gameBox, "tanaChiusa", NULL);    //STAMPA SCHERMATA CHE INDICA CHE E' STATA RAGGIUNTA UNA TANA
+    stampaSfondo(gameBox, "tanaChiusa", NULL);
   
-  napms(INTERVALLO_FINE_MANCHE);                  //TIMEOUT PRIMA DI INIZIARE NUOVA MANCHE
+  napms(INTERVALLO_FINE_MANCHE);
 }
 
 
 /**
- * @brief STAMPA SFONDO DI VITTORIA O SCONFITTA AL TERMINE DELLE VITE O AL RAGGIUNGIMENTO DI TUTTE LE TANE
+ * @brief Shows the victory or the defeat screen, with the score
  * 
- * @param finestra    FINESTRA PER STAMPA SCHERMATE
- * @param playerInfo  STRUTTURA CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
+ * @param finestra The window to draw in
+ * @param playerInfo State of the player
  */
 void graficaFinePartita(WINDOW* finestra, struct gameInfo playerInfo){
 
-  clear();                                                                  //RIPULISCE LO LA FINESTRA
-  refresh();                                                                //REFRESH
+  clear();
+  refresh();
 
   if(playerInfo.vite==0)
-    stampaSfondo(finestra, "sconfitta", NULL);                              //SCHERMATA DI SCONFITTA SE VITE TERMINATE
+    stampaSfondo(finestra, "sconfitta", NULL);
   else
-    stampaSfondo(finestra, "vittoria", NULL);                               //SCHERMATA DI VITTORIA -> SIAMO A FINE PARTITA PERCHE' TANE ESAURITE
+    stampaSfondo(finestra, "vittoria", NULL);
 
-  mvwprintw(finestra,27, 56, "TOTAL SCORE: %d", playerInfo.punteggio);      //STAMPA PUNTEGGIO RAGGIUNTO
-  wrefresh(finestra);                                                       //REFRESH FINESTRA
-  napms(INTERVALLO_FINE_GIOCO);                                             //TIMEOUT PRIMA DI GENERARE NUOVA SCHERMATA DI BENVENUTO
+  mvwprintw(finestra,27, 56, "TOTAL SCORE: %d", playerInfo.punteggio);
+  wrefresh(finestra);
+  napms(INTERVALLO_FINE_GIOCO);
 }
     
 
 
 /**
- * @brief INIZIALIZZA I COLORI UTILIZZATI DAL PROGRAMMA
+ * @brief Defines the colors of the game
  */
 void gameColors(){
-  start_color();                                    //INIZIALIZZA COLORI NCURSES
+  start_color();
 
-  init_color(COLOR_BLACK, 0, 0, 0);                 //DEFINISCE COLORE NERO
-  init_color(MARRONE_CUSTOM_COLOR, 300, 150, 60);   //DEFINISCE COLORE MARRONE 
+  init_color(COLOR_BLACK, 0, 0, 0);
+  init_color(MARRONE_CUSTOM_COLOR, 300, 150, 60);   /* red, green and blue, from 0 to 1000 */
 
-  init_pair(1, COLOR_GREEN, COLOR_BLACK);           //VERDE SU NERO
-  init_pair(2, COLOR_YELLOW, COLOR_BLACK);          //GIALLO SU NERO
-  init_pair(3, COLOR_RED, COLOR_BLACK);             //ROSSO SU NERO
-  init_pair(4, COLOR_BLACK, COLOR_BLUE);            //NERO SU BLU
-  init_pair(5, COLOR_RED, COLOR_BLUE);              //ROSSO SU BLU
-  init_pair(6, COLOR_GREEN, COLOR_BLUE);            //VERDE SU BLU
-  init_pair(7, COLOR_BLACK, MARRONE_CUSTOM_COLOR);  //NERO SU MARRONE
+  init_pair(1, COLOR_GREEN, COLOR_BLACK);
+  init_pair(2, COLOR_YELLOW, COLOR_BLACK);
+  init_pair(3, COLOR_RED, COLOR_BLACK);
+  init_pair(4, COLOR_BLACK, COLOR_BLUE);
+  init_pair(5, COLOR_RED, COLOR_BLUE);
+  init_pair(6, COLOR_GREEN, COLOR_BLUE);
+  init_pair(7, COLOR_BLACK, MARRONE_CUSTOM_COLOR);
 }
 
 
-/*---------------INIZIALIZZAZIONE DELLE SPRITE---------------*/
+/* ----- Sprites ----- */
 
-//SPRITE VITE DELLA RANA
 /* LUNGHEZZA_VITA is the on-screen width of the sprite. The array needs one
    extra byte for the string terminator: without it "%s" reads past the end. */
 char vita[LUNGHEZZA_VITA + 1]= "<3";                                                 
 
-//SCHERMATA DI BENVENUTO AD INIZIO GIOCO                                                                                                                   
 char benvenuto[Y_PLAYGROUND][X_PLAYGROUND]={    " _____   ____     ___     ____    ____   _____   ____",
                                                 "|  ___| |  _ \\   / _ \\   / ___|  / ___| | ____| |  _ \\",
                                                 "| |_    | |_) | | | | | | |  _  | |  _  |  _|   | |_) |",
@@ -494,7 +480,6 @@ char benvenuto[Y_PLAYGROUND][X_PLAYGROUND]={    " _____   ____     ___     ____ 
                                                 "                  )_/ /|\\   /|\\ \\_(",
                                             };
 
-//SCHERMATA DI VINCITA
 char partitaVinta[Y_PLAYGROUND][X_PLAYGROUND]={ 
                                                 "__   _____  _   _  __        _____ _   _ _",
                                                 "\\ \\ / / _ \\| | | | \\ \\      / /_ _| \\ | | |",
@@ -511,7 +496,6 @@ char partitaVinta[Y_PLAYGROUND][X_PLAYGROUND]={
                                                 "            )_/ /|\\   /|\\ \\_(",
                                             };
        
-//SCHERMATA DI SCONFITTA
 char gameOver[Y_PLAYGROUND][X_PLAYGROUND]= {
                                                 "  ____    _    __  __ _____    _____     _______ ____  ",
                                                 " / ___|  / \\  |  \\/  | ____|  / _ \\ \\   / / ____|  _ \\ ",
@@ -528,7 +512,6 @@ char gameOver[Y_PLAYGROUND][X_PLAYGROUND]= {
                                                 "                  )_/ /|\\   /|\\ \\_(",
                                             };
 
-//SCHERMATA TEMPO ESAURITO
 char tempoScaduto[Y_PLAYGROUND][X_PLAYGROUND]={
                                                 " _   _                                  _              _ _ ",
                                                 "| |_(_)_ __ ___   ___    _____  ___ __ (_)_ __ ___  __| | |",
@@ -538,7 +521,6 @@ char tempoScaduto[Y_PLAYGROUND][X_PLAYGROUND]={
                                                 "                                 |_|                       ",
                                               };
                                             
-//SCHERMATA RANA MORTA, ANNEGATA, O COLPITA
 char ranaMorta[Y_PLAYGROUND][X_PLAYGROUND]={   
                                                 "         _     _ _  __                    _       _   ",
                                                 "        / |   | (_)/ _| ___   _ __   ___ (_)_ __ | |_ ",
@@ -548,7 +530,6 @@ char ranaMorta[Y_PLAYGROUND][X_PLAYGROUND]={
                                                 "                             |_|                     "
                                             };
 
-//SCHERMATA TANA CHIUSA CON SUCCESSO
 char tanaChiusa[Y_PLAYGROUND][X_PLAYGROUND]={   
                                                 "              _ _       _                  _ ",
                                                 "__      _____| | |   __| | ___  _ __   ___| |",

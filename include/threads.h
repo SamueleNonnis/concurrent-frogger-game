@@ -8,12 +8,12 @@
 #include <stdatomic.h>
 #include <semaphore.h>
 
-#define PAUSA 112                   /*TASTO 'P'- PAUSA*/
-#define NUMERO_THREADS 14           /*NUMERO DEI PROCESSI FIGLI AVVIATI DALLA PROCEDURA "run_round()"*/
-#define NUMERO_PROIETTILI 4         /*PROIETTILI CONTEMPORANEI: 1 DELLA RANA E 1 PER OGNUNA DELLE 3 PIANTE*/
+#define PAUSA 112                   /* 'p' */
+#define NUMERO_THREADS 14           /* threads started by run_round: frog, 8 crocodiles, 3 plants, timer, control */
+#define NUMERO_PROIETTILI 4         /* one for the frog and one for each of the 3 plants */
 
 
-/* ----------------- STRUTTURE DATI SPECIFICHE PER LA VERSIONE THREAD -----------------*/
+/* ----- Data structures of the thread version ----- */
 
 /* The signals the entity threads read, without a lock. Written by mancheControl once per update. */
 struct published_signals {
@@ -37,46 +37,40 @@ struct control_args {
     WINDOW *gameBox;
 };
 
-#define BUFFER_SIZE 150                                     //DIMENSIONE BUFFER COORDINATE CONDIVISO                              
+#define BUFFER_SIZE 150                                     /* size of the shared buffer */
 
-extern struct posizione buffer_coordinate[BUFFER_SIZE];     //BUFFER COORDINATE CONDIVISO 
-extern int count;                                           //NUMERO DI ELEMENTI NEL BUFFER
-extern int in;                                              //INDICE PROSSIMO ELEMENTO DA INSERIRE
-extern int out;                                             //INDICE PROSSIMO ELEMENTO DA PRELEVARE
+extern struct posizione buffer_coordinate[BUFFER_SIZE];     /* the shared buffer */
+extern int count;                                           /* elements in the buffer */
+extern int in;                                              /* next slot to write */
+extern int out;                                             /* next slot to read */
 
-extern pthread_mutex_t mutex;                               //SEMAFORO PER EVITARE RACE CONDITION SUL BUFFER
-extern pthread_mutex_t mutex_rana;                          //SEMAFORO PER EVITARE RACE CONDITION SUL BUFFER
-extern pthread_mutex_t pause_mutex;                         //SEMAFORO PER EVITARE RACE CONDITION SUL FLAG PAUSA    
+extern pthread_mutex_t mutex;                               /* guards the buffer */
+extern pthread_mutex_t mutex_rana;                          /* guards pos_rana */
+extern pthread_mutex_t pause_mutex;                         /* guards the change of pause_flag */
 
-extern sem_t empty;                                         //SEMAFORO PER TRACCIARE SPAZI VUOTI NEL BUFFER
-extern sem_t full;                                          //SEMAFORO PER TRACCIARE ELEMENTI NEL BUFFER
+extern sem_t empty;                                         /* free slots of the buffer */
+extern sem_t full;                                          /* used slots of the buffer */
 
 /* Atomic: read without a lock by every entity thread and by the drawing code. */
-extern atomic_bool pause_flag;                              //FLAG PER SEGNALARE LA PAUSA DI GIOCO
+extern atomic_bool pause_flag;                              /* true while the game is paused */
 
 /* Atomic: set by the creator before pthread_create, cleared by the projectile, read by the creator. */
-extern atomic_bool proiettileAttivo[NUMERO_PROIETTILI];     //ARRAY PER MEMORIZZARE LO STATO DEI PROIETTILI
-extern struct posizione posizioneSparo[NUMERO_PROIETTILI];  //POSIZIONE DI PARTENZA DI OGNI PROIETTILE, SCRITTA DA CHI LO CREA
+extern atomic_bool proiettileAttivo[NUMERO_PROIETTILI];     /* true while the projectile of the slot is flying */
+extern struct posizione posizioneSparo[NUMERO_PROIETTILI];  /* the entity that fires, for each slot */
 /* Atomic: written by mancheControl, read without a lock by the projectile threads. */
-extern atomic_bool termineManche;                           //VARIABILE PER SEGNALARE IL TERMINE DELLA MANCHE AI THREAD PROIETTILE
+extern atomic_bool termineManche;                           /* the round is over: the projectiles must stop */
 
-/* I thread proiettile sono creati dai thread rana e pianta, non da
-   run_round, quindi non stanno in threads[] e prima non erano attesi da
-   nessuno: erano detached. Qui si tiene il loro handle, per slot, cosi' che
-   run_round possa attenderli prima delle destroy. Lo slot e' lo stesso di
-   proiettileAttivo: 0 la rana, 1-3 le piante. */
-extern pthread_t threadProiettile[NUMERO_PROIETTILI];       //HANDLE DEI THREAD PROIETTILE, PER ATTENDERLI A FINE MANCHE
-extern bool proiettileCreato[NUMERO_PROIETTILI];            //SLOT CON UN THREAD PROIETTILE ANCORA DA ATTENDERE
+/* The projectile threads are created by the frog and by the plants. Slot 0 is the frog, 1 to 3 the plants. */
+extern pthread_t threadProiettile[NUMERO_PROIETTILI];       /* joined at the end of the round */
+extern bool proiettileCreato[NUMERO_PROIETTILI];            /* true while the slot has a thread to join */
 
-extern struct posizione pos_rana;                           //STRUTTURA DATI CHE CONTIENE TUTTE LE INFORMAZIONI DELLA RANA
-                                                            //NECESSARIO CONDIVIDERE POS_RANA TRA IL THREAD RANA E I THREAD COCCODRILLI
-                                                            //PER AGGIORNARE LA POSIZIONE DELLA RANA IN BASE AL MOVIMENTO DEI COCCODRILLI
+extern struct posizione pos_rana;                           /* the frog: its thread moves it, and so does the crocodile that carries it */
 
 extern struct published_signals published;
-/* Atomic: milliseconds left in the manche, written by timerManche, read by mancheControl. */
+/* Atomic: milliseconds left in the round, written by timerManche, read by mancheControl. */
 extern atomic_int time_left;
 
-void produciCoordinate(struct posizione oggetto);           //PROCEDURE SPECIFICHE DELLA VERSIONE THREAD (NON EREDITATE DALLA VERSIONE PROCESSI)
+void produciCoordinate(struct posizione oggetto);
 void consumaCoordinate(struct posizione *oggetto);
 void publish_signals(const struct segnali *segnaliCollisioni);
 void initDatiThread();
@@ -85,8 +79,8 @@ void bloccaMutex(pthread_mutex_t *mutex);
 void sbloccaMutex(pthread_mutex_t *mutex);
 void mascheraSigwinch(int come);
 
-/* ----------------- PROCEDURE E FUNZIONI -----------------*/
-/* --- THREAD ENTITA' ---*/
+/* ----- Functions ----- */
+/* --- Entity threads --- */
 void* rana(void* arg);
 void* coccodrillo(void* arg);
 void* pianta(void* arg);

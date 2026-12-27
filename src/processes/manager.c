@@ -1,13 +1,13 @@
 #include "processes.h"
 
-/* Pids of the manche children, or 0 for an empty slot. run_round writes
+/* Pids of the round children, or 0 for an empty slot. run_round writes
    this array and the signal handler only reads it: sig_atomic_t is the type the
    standard guarantees can be read without catching a half written value. */
 static volatile sig_atomic_t figliManche[NUMERO_PROCESSI];
 
 
 /**
- * @brief Kills the children of the manche. The signal handler calls it: async-signal-safe calls only
+ * @brief Kills the children of the round. The signal handler calls it: async-signal-safe calls only
  */
 void stop_entities(void) {
 
@@ -23,7 +23,7 @@ void stop_entities(void) {
 
 
 /**
- * @brief RIPORTA SIGINT E SIGTERM AL COMPORTAMENTO DI DEFAULT, USATA NEI FIGLI
+ * @brief Gives SIGINT and SIGTERM their default action back, in the children
  */
 static void segnaliDefaultFiglio() {
 
@@ -41,7 +41,7 @@ static void segnaliDefaultFiglio() {
 
 
 /**
- * @brief SIGWINCH IGNORATO, USATA NEL FIGLIO RANA: LA SUA COPIA DELLO SCHERMO E' QUELLA DELLA FORK
+ * @brief Ignores SIGWINCH, in the frog process: its copy of the screen is the one of the fork
  */
 static void ignoraRidimensionamento() {
 
@@ -58,17 +58,17 @@ static void ignoraRidimensionamento() {
 
 
 /**
- * @brief ATTENDE LA TERMINAZIONE DI UN FIGLIO, ANCHE SE UN SEGNALE INTERROMPE L'ATTESA
- *
- * @param pid    PID DEL FIGLIO DA ATTENDERE
- * @param stato  DOVE SCRIVERE L'EXIT STATUS, OPPURE NULL
+ * @brief Waits for a child, also when a signal interrupts the wait
+ * 
+ * @param pid The child
+ * @param stato Where the exit status is written, or NULL
  */
 static void attendiFiglio(pid_t pid, int *stato) {
 
   /* initscr() installs a SIGWINCH handler without SA_RESTART, so resizing the
      terminal makes a blocking waitpid return -1 with errno set to EINTR. The
-     wait for the manche control process lasts the whole manche, and taking
-     that return as the end of the manche started a new one on top of the one
+     wait for the round control process lasts the whole round, and taking
+     that return as the end of the round started a new one on top of the one
      still running. Any other error means there is no such child to wait for. */
   while (waitpid(pid, stato, 0) < 0 && errno == EINTR)
     ;
@@ -77,12 +77,12 @@ static void attendiFiglio(pid_t pid, int *stato) {
 
 
 /**
- * @brief LEGGE DA UNA PIPE, E RIPRENDE LA LETTURA SE UN SEGNALE LA INTERROMPE
- *
- * @param fd      LATO DI LETTURA DELLA PIPE
- * @param buffer  DOVE SCRIVERE I DATI LETTI
- * @param byte    NUMERO DI BYTE DA LEGGERE
- * @return        true SOLO SE HA LETTO ESATTAMENTE byte BYTE
+ * @brief Reads from a pipe, again if a signal interrupts it
+ * 
+ * @param fd The reading end
+ * @param buffer Where the data is written
+ * @param byte Bytes to read
+ * @return true only if all the bytes have been read
  */
 bool leggiDaPipe(int fd, void *buffer, size_t byte) {
 
@@ -97,12 +97,11 @@ bool leggiDaPipe(int fd, void *buffer, size_t byte) {
 
 
 /**
- * @brief SCRIVE SU UNA PIPE, E RIPRENDE LA SCRITTURA SE UN SEGNALE LA INTERROMPE.
- *        SE LA SCRITTURA FALLISCE IL PROCESSO TERMINA
- *
- * @param fd      LATO DI SCRITTURA DELLA PIPE
- * @param buffer  DATI DA SCRIVERE
- * @param byte    NUMERO DI BYTE DA SCRIVERE
+ * @brief Writes to a pipe, again if a signal interrupts it. Ends the process if the write fails
+ * 
+ * @param fd The writing end
+ * @param buffer The data
+ * @param byte Bytes to write
  */
 void scriviSuPipe(int fd, const void *buffer, size_t byte) {
 
@@ -118,9 +117,9 @@ void scriviSuPipe(int fd, const void *buffer, size_t byte) {
 
 
 /**
- * @brief CHIUDE UN LATO DI UNA PIPE, E SEGNALA SE LA CHIUSURA FALLISCE
- *
- * @param fd  DESCRITTORE DA CHIUDERE
+ * @brief Closes one end of a pipe, and reports a failure
+ * 
+ * @param fd The descriptor to close
  */
 static void chiudiPipe(int fd) {
 
@@ -132,22 +131,21 @@ static void chiudiPipe(int fd) {
 
 
 /**
- * @brief SALVA IL VALORE DEL PUNTEGGIO E IL VALORE DELLO STATUS DI FINE MANCHE IN UN FILE TEMPORANEO
+ * @brief Saves the score and the outcome of the round in a temporary file
  * 
- * @param playerInfo        STRUTTURA CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
- * @param statusFineManche  VARIABILE CHE CONTIENE LO STATUS DI FINE MANCHE
+ * @param playerInfo State of the player
+ * @param statusFineManche How the round ended
  */
 void salvaDatiFineManche(struct gameInfo *playerInfo, int statusFineManche) {
     
-  /* This runs in the manche control child, with ncurses owning the terminal:
+  /* This runs in the round control child, with ncurses owning the terminal:
      perror() would scribble on the game screen and exit(1) would take the
-     manche down for a file the parent can do without. The parent falls back
+     round down for a file the parent can do without. The parent falls back
      when the data is not there, so failing here is silent by design. */
   FILE *file = fopen("punteggio.txt", "w");
   if (file == NULL)
     return;
 
-  //SCRIVE PUNTEGGIO E STATUS DI FINE MANCHE
   bool scritturaRiuscita = (fprintf(file, "%d\n%d", playerInfo->punteggio, statusFineManche) >= 0);
 
   /* fclose is where the buffer actually reaches the disk, so it can fail even
@@ -161,26 +159,25 @@ void salvaDatiFineManche(struct gameInfo *playerInfo, int statusFineManche) {
 
 
 /**
- * @brief CARICA I DATI SALVATI SU FILE TEMPORANEO DAL PROCESSO MANCHE CONTROL
+ * @brief Loads what the control process has saved in the temporary file
  * 
- * @param playerInfo   STRUTTURA CONTENENTE I DATI DEL GIOCATORE
+ * @param playerInfo State of the player
  */
 void caricaDatiFineManche(struct gameInfo *playerInfo){
 
-  /* The manche control process writes this file just before exiting, so a
+  /* The round control process writes this file just before exiting, so a
      missing or truncated file means that process died first. That used to call
      exit(1) with ncurses still up: the message landed on a screen nobody reads,
-     the game died mid-partita and the terminal stayed in raw mode.
+     the game died mid-game and the terminal stayed in raw mode.
 
-     The fallback is "frog dead". It is the conservative reading of a manche
+     The fallback is "frog dead". It is the conservative reading of a round
      that ended without reaching a den, and it keeps the game loop moving: a
-     manche that changes neither vite nor taneRimaste never satisfies
+     round that changes neither vite nor taneRimaste never satisfies
      checkFinePartita, so a silent fallback of "nothing happened" would spin
      forever. The score keeps its current value rather than an unread one. */
   int punteggio = playerInfo->punteggio;
   int segnaleFineManche = ROUND_FROG_DEAD;
 
-  //APRE FILE IN MODALITA' LETTURA
   FILE *file = fopen("punteggio.txt", "r");
   if (file != NULL) {
 
@@ -195,13 +192,11 @@ void caricaDatiFineManche(struct gameInfo *playerInfo){
     if (fscanf(file, "%d", &valoreLetto) == 1 && valoreLetto >= 0 && valoreLetto <= 6)
       segnaleFineManche = valoreLetto;
 
-    //CHIUDE E RIMUOVE IL FILE TEMPORANEO
-    /* The data is already read, and the next manche rewrites the file. */
+    /* The data is already read, and the next round rewrites the file. */
     (void)fclose(file);
     (void)remove("punteggio.txt");
   }
 
-  //COPIA IL PUNTEGGIO NELLA STRUTTURA DATI
   playerInfo->punteggio=punteggio;
 
   set_round_outcome(&playerInfo->segnaliManche, segnaleFineManche);
@@ -210,48 +205,45 @@ void caricaDatiFineManche(struct gameInfo *playerInfo){
 
 
  /**
- * @brief CREA E GESTISCE I PROCESSI ATTIVI DURANTE UNA MANCHE 
+ * @brief Plays a round: creates the processes, waits for the control process and stops the others
  * 
- * @param playerInfo  PUNTATORE ALLA STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
- * @param infoWin     PUNTATORE FINESTRA PER STAMPARE INFORMAZIONI DI GIOCO
- * @param gameBox     PUNTATORE FINESTRA PER STAMPARE AREA DI GIOCO
+ * @param playerInfo State of the player
+ * @param infoWin The info bar
+ * @param gameBox The game area
  */
 void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
 
-  static WINDOW *tastiera;                /* the pad the frog reads the keys from, created at the first manche and kept */
+  static WINDOW *tastiera;                /* the pad the frog reads the keys from, created at the first round and kept */
   if (tastiera == NULL && (tastiera = newpad(1, 1)) == NULL) {
     endwin();
     perror("ERRORE CREAZIONE FINESTRE");
     exit(1);
   }
 
-  srand(time(NULL));                      //COME SEED UTILIZZO IL TEMPO 
-  int direzioneFlussiPari=(rand()%2)+1;   //SCELGO CASUALMENTE PRIMA DELL'INIZIO DELLA MANCHE LA DIREZIONE DE FLUSSI PARI
-                                          //VIENE SOMMATO 1 POICHE' LE MACRO CHE IDENTIFICANO LE DIREZIONI DESTRA E SINISTRA VALGONO 1 E 2.
+  srand(time(NULL));
+  int direzioneFlussiPari=(rand()%2)+1;   /* direction of the even lanes: 1 is right, 2 is left */
 
-  int fd_coordinate[2];                   //PIPE PER LA COMUNICAZIONE DELLE COORDINATE DA TUTTI I PROCESSI AL PROCESSO MANCHE CONTROL
-  int fd_segnali[2];                      //PIPE PER LA COMUNICAZIONE DEI SEGNALI DI COLLISIONE DA PROCESSO MANCHE CONTROL A TUTTI I PROCESSI
-  int fd_trasporto[2];                    //PIPE PER LA COMUNICAZIONE DELLE COORDINATE AGGIORNATE DELLA RANA TRASPORTATA DAI PROCESSI COCCODRILLO AL PROCESSO RANA
-  int fd_timerManche[2];                  //PIPE PER LA COMUNICAZIONE DEL TEMPO RESIDUO DI MANCHE DAL PROCESSO TIMER AL PROCESSO MANCHE CONTROL
+  int fd_coordinate[2];                   /* positions, from every entity to the control process */
+  int fd_segnali[2];                      /* collision signals, from the control process to every entity */
+  int fd_trasporto[2];                    /* carried frog, from the crocodiles to the frog */
+  int fd_timerManche[2];                  /* time left, from the timer to the control process */
 
-  pid_t processiManche[NUMERO_PROCESSI];  //ARRAY DI PID DEI PROCESSI DA CREARE
-  int i;                                  //INDICE PER SCANSIONE ARRAY DI PID
+  pid_t processiManche[NUMERO_PROCESSI];
+  int i;
 
-  sigset_t segnaliChiusura, mascheraPrecedente;   //SEGNALI DI CHIUSURA BLOCCATI DURANTE LA CREAZIONE DEI PROCESSI
+  sigset_t segnaliChiusura, mascheraPrecedente;
 
-  //CREAZIONE PIPE
   if (pipe(fd_coordinate) < 0 || pipe(fd_segnali) < 0 || pipe(fd_trasporto) < 0 || pipe(fd_timerManche) < 0) {
     perror("ERRORE CREAZIONE PIPE");
     exit(1);
   }
 
-  //RENDO NON BLOCCANTE LA LETTURA DI PIPE TIMER E LA LETTURA DI PIPE TRASPORTO
+  /* the timer and the carried frog are read without waiting */
   if (fcntl(fd_timerManche[0], F_SETFL, O_NONBLOCK) < 0 || fcntl(fd_trasporto[0], F_SETFL, O_NONBLOCK) < 0) {
     perror("ERRORE fcntl");
     exit(1);
   }
 
-  //CICLO FINO A QUANDO VIENE ESEGUITA UNA EXIT ALLA TERMINAZIONE DEL PROCESSO MANCHE CONTROL
   while (1) {
 
     /* SIGINT and SIGTERM stay blocked for the whole creation loop. The handler
@@ -268,16 +260,14 @@ void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
     for (i = 0; i < NUMERO_PROCESSI; i++)
       figliManche[i] = 0;
 
-    //VENGONO CREATI 14 PROCESSI
     for (i = 0; i < NUMERO_PROCESSI; i++) {
       pid_t pid = fork();
 
-      //ERRORE FORK
       if (pid < 0) {
         perror("ERRORE FORK PROCESSI MANCHE");
         exit(1);
       } 
-      //PROCESSO FIGLIO DOPO LA FORK
+      /* child */
       else if (pid == 0) {
 
         /* The child goes back to the default disposition and to the mask it
@@ -289,62 +279,62 @@ void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
         (void)sigprocmask(SIG_SETMASK, &mascheraPrecedente, NULL);  /* cannot fail */
 
         switch (i) {
-          //ASSEGNAZIONE PROCESSO RANA
+          /* frog */
 		      case 0: 
-            ignoraRidimensionamento();     //DOPO UN RIDIMENSIONAMENTO RIDISEGNA SOLO MANCHE CONTROL
-            chiudiPipe(fd_coordinate[0]);  //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
-            chiudiPipe(fd_segnali[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
-            chiudiPipe(fd_trasporto[1]);   //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_timerManche[0]); //CHIUDO IL LATO DI LETTURA DELLA PIPE TIMER
-            chiudiPipe(fd_timerManche[1]); //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TIMER
+            ignoraRidimensionamento();     /* after a resize only the control process draws */
+            chiudiPipe(fd_coordinate[0]);  /* each child closes the ends it does not use */
+            chiudiPipe(fd_segnali[1]);
+            chiudiPipe(fd_trasporto[1]);
+            chiudiPipe(fd_timerManche[0]);
+            chiudiPipe(fd_timerManche[1]);
 
             rana(fd_coordinate[1], fd_segnali[0], fd_trasporto[0], tastiera);
 			      break;
 
-          //ASSEGNAZIONE PROCESSO COCCODRILLO 
+          /* crocodiles */
 		      case 1: case 2: case 3: case 4:
 		      case 5: case 6: case 7: case 8:
-            chiudiPipe(fd_coordinate[0]);  //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
-            chiudiPipe(fd_trasporto[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_segnali[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
-            chiudiPipe(fd_timerManche[0]); //CHIUDO IL LATO DI LETTURA DELLA PIPE TIMER
-            chiudiPipe(fd_timerManche[1]); //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TIMER
+            chiudiPipe(fd_coordinate[0]);
+            chiudiPipe(fd_trasporto[0]);
+            chiudiPipe(fd_segnali[1]);
+            chiudiPipe(fd_timerManche[0]);
+            chiudiPipe(fd_timerManche[1]);
 
             coccodrillo(fd_coordinate[1], fd_trasporto[1], fd_segnali[0], i, direzioneFlussiPari);
 			      break;  
 
-          //ASSEGNAZIONE PROCESSO PIANTA
+          /* plants */
 		      case 9: case 10: case 11:
-            chiudiPipe(fd_coordinate[0]);  //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
-            chiudiPipe(fd_segnali[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
-            chiudiPipe(fd_trasporto[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_trasporto[1]);   //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_timerManche[0]); //CHIUDO IL LATO DI LETTURA DELLA PIPE TIMER
-            chiudiPipe(fd_timerManche[1]); //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TIMER
+            chiudiPipe(fd_coordinate[0]);
+            chiudiPipe(fd_segnali[1]);
+            chiudiPipe(fd_trasporto[0]);
+            chiudiPipe(fd_trasporto[1]);
+            chiudiPipe(fd_timerManche[0]);
+            chiudiPipe(fd_timerManche[1]);
 
             pianta(fd_coordinate[1], fd_segnali[0], i+2);
 			      break;  
 
-          //ASSEGNAZIONE PROCESSO TIMER
+          /* timer */
 		      case 12:
-            chiudiPipe(fd_coordinate[0]);  //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
-            chiudiPipe(fd_coordinate[1]);  //CHIUDO IL LATO DI SCRITTURA DELLA PIPE COORDINATE
-            chiudiPipe(fd_segnali[0]);     //CHIUDO IL LATO DI LETTURA DELLA PIPE SEGNALI COLLISIONI
-            chiudiPipe(fd_segnali[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
-            chiudiPipe(fd_trasporto[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_trasporto[1]);   //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_timerManche[0]); //CHIUDO IL LATO DI LETTURA DELLA PIPE TIMER
+            chiudiPipe(fd_coordinate[0]);
+            chiudiPipe(fd_coordinate[1]);
+            chiudiPipe(fd_segnali[0]);
+            chiudiPipe(fd_segnali[1]);
+            chiudiPipe(fd_trasporto[0]);
+            chiudiPipe(fd_trasporto[1]);
+            chiudiPipe(fd_timerManche[0]);
 
             timerManche(fd_timerManche[1]);
 			      break;  
 
-          //ASSEGNAZIONE PROCESSO CONTROLLORE MANCHE
+          /* control */
           case 13:
-            chiudiPipe(fd_segnali[0]);     //CHIUDO IL LATO DI LETTURA DELLA PIPE SEGNALI COLLISIONI
-            chiudiPipe(fd_coordinate[1]);  //CHIUDO IL LATO DI SCRITTURA DELLA PIPE COORDINATE
-            chiudiPipe(fd_timerManche[1]); //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TIMER
-            chiudiPipe(fd_trasporto[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA
-            chiudiPipe(fd_trasporto[1]);   //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TRASPORTO RANA
+            chiudiPipe(fd_segnali[0]);
+            chiudiPipe(fd_coordinate[1]);
+            chiudiPipe(fd_timerManche[1]);
+            chiudiPipe(fd_trasporto[0]);
+            chiudiPipe(fd_trasporto[1]);
 
             mancheControl(fd_segnali[1], fd_coordinate[0], fd_timerManche[0], playerInfo, infoWin, gameBox);
 			      break; 
@@ -354,42 +344,39 @@ void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
 		    } 
 
       }
-      //PROCESSO PADRE DOPO LA FORK
+      /* parent */
       else {
-        processiManche[i] = pid;  //SALVA IL PID DEL PROCESSO FIGLIO
-        figliManche[i] = pid;     //STESSO PID DOVE PUO' LEGGERLO IL GESTORE DI SEGNALE
+        processiManche[i] = pid;
+        figliManche[i] = pid;     /* the signal handler reads it */
       }
     }
 
-    //DA QUI IN POI I FIGLI SONO TUTTI REGISTRATI, I SEGNALI DI CHIUSURA POSSONO ARRIVARE
+    /* the children are all registered: the signals can arrive */
     (void)sigprocmask(SIG_SETMASK, &mascheraPrecedente, NULL);  /* cannot fail */
 
-    chiudiPipe(fd_coordinate[0]);    //CHIUDO IL LATO DI LETTURA DELLA PIPE COORDINATE
-    chiudiPipe(fd_coordinate[1]);    //CHIUDO IL LATO DI SCRITTURA DELLA PIPE COORDINATE
-    chiudiPipe(fd_segnali[0]);       //CHIUDO IL LATO DI LETTURA DELLA PIPE SEGNALI COLLISIONI
-    chiudiPipe(fd_segnali[1]);       //CHIUDO IL LATO DI SCRITTURA DELLA PIPE SEGNALI COLLISIONI
-    chiudiPipe(fd_trasporto[0]);     //CHIUDO IL LATO DI LETTURA DELLA PIPE TRASPORTO RANA
-    chiudiPipe(fd_trasporto[1]);     //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TRASPORTO RANA
-    chiudiPipe(fd_timerManche[0]);   //CHIUDO IL LATO DI LETTURA DELLA PIPE TIMER
-    chiudiPipe(fd_timerManche[1]);   //CHIUDO IL LATO DI SCRITTURA DELLA PIPE TIMER
+    chiudiPipe(fd_coordinate[0]);    /* the parent uses no pipe */
+    chiudiPipe(fd_coordinate[1]);
+    chiudiPipe(fd_segnali[0]);
+    chiudiPipe(fd_segnali[1]);
+    chiudiPipe(fd_trasporto[0]);
+    chiudiPipe(fd_trasporto[1]);
+    chiudiPipe(fd_timerManche[0]);
+    chiudiPipe(fd_timerManche[1]);
 
-    //INIZIALIZZO LA VARIABILE CHE CONTERRA' L'EXIT STATUS DEL PROCESSO MANCHE CONTROL
     int datiFineManche=INIT_VAL;   
 
-    //ATTENDE CHE TERMINI IL PROCESSO MANCHE CONTROL E PRELEVA EXIT STATUS
     attendiFiglio(processiManche[13], &datiFineManche);
 
     /* A reaped pid is free, and the kernel can give it to any new process. The
        signal handler sends SIGKILL to every slot that is not 0, so a reaped pid
        left here would be a SIGKILL aimed at whoever gets that pid next. This
-       slot cannot be cleared before the wait: during the manche the handler
+       slot cannot be cleared before the wait: during the round the handler
        has to be able to kill this child. */
     figliManche[13] = 0;
 
-    //FORZA LA TERMINAZIONE DI TUTTI I PROCESSI FIGLIO
-    /* The other children stop on their own once the manche control process is
+    /* The other children stop on their own once the round control process is
        gone, but a child nobody waits for stays in the process table as a
-       zombie: 13 per manche, until the game exits. So each one is killed and
+       zombie: 13 per round, until the game exits. So each one is killed and
        then waited for, and the wait does not depend on how long a child takes
        to stop by itself. Its slot is cleared in between: a handler running
        there skips a child that is already dying, and once this process is gone
@@ -401,10 +388,8 @@ void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
       attendiFiglio(processiManche[i], NULL);
     }
 
-    //CARICA PUNTEGGIO E SEGNALE DI FINE MANCHE SALVATI SU UN FILE TEMPORANEO DAL PROCESSO MANCHE CONTROL
     caricaDatiFineManche(playerInfo);
 
-    //TERMINA LA PROCEDURA 
     break;
   }
 }
