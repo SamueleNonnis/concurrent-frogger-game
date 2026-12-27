@@ -1,25 +1,23 @@
 #include "game.h"
 
-/* The terminal as the shell handed it over, taken before initscr(). */
+/* Terminal settings of the shell, saved before initscr. */
 static struct termios shell_mode;
 static bool shell_mode_saved;   /* written once, before the handler is installed */
 
-/* Cursor back on, attributes cleared, alternate screen left: the visible part
-   of what endwin() emits. They are written by hand because a handler may only
-   call async-signal-safe functions, and terminfo goes through stdio. A terminal
-   that does not know these sequences ignores them, and the part that decides
-   whether the shell is usable again is tcsetattr, which is on the safe list. */
+/* Leave the alternate screen, reset the attributes, show the cursor. */
 static const char EXIT_SEQUENCES[] = "\033[?1049l\033[0m\033[?25h";
 
 
 /**
  * @brief Handles SIGINT and SIGTERM: stops the entities, restores the terminal and exits
  *
+ * Async-signal-safe calls only: it writes the escape sequences itself, without endwin
+ *
  * @param signum The signal received
  */
 static void exit_on_signal(int signum) {
 
-  /* No result is checked: the handler exits right after, whatever happens. */
+  /* Results not checked: the handler exits anyway. */
   stop_entities();
   if (shell_mode_saved)
     (void)tcsetattr(STDIN_FILENO, TCSANOW, &shell_mode);
@@ -27,34 +25,28 @@ static void exit_on_signal(int signum) {
   ssize_t written = write(STDOUT_FILENO, EXIT_SEQUENCES, sizeof(EXIT_SEQUENCES) - 1);
   (void)written;
 
-  /* 128 + signum is the shell convention for "died because of this signal",
-     and it says the exit was deliberate: the ncurses handler this one replaces
-     exits with 1, which is what a failed run looks like. */
+  /* 128 + signum: the shell convention for a program ended by a signal. */
   _exit(128 + signum);
 }
 
 
 
 /**
- * @brief Installs the handler of SIGINT and SIGTERM. To be called before initscr()
+ * @brief Saves the terminal settings and installs the handler of SIGINT and SIGTERM
+ *
+ * To be called before initscr, which changes the settings and installs its own handlers
+ * for the signals that have none
  */
 void install_signal_handler() {
 
   struct sigaction action;
 
-  /* Before initscr() for two reasons. The terminal has to be photographed while
-     it still has the settings the shell will want back. And ncurses installs
-     handlers for SIGINT and SIGTERM of its own, but only where it finds the
-     default disposition, so whoever gets there first stays: those handlers do
-     restore the terminal, but they know nothing about child processes, and they
-     exit with 1, which reads as a failed run. */
   shell_mode_saved = (tcgetattr(STDIN_FILENO, &shell_mode) == 0);
 
   /* Constant, valid arguments: these calls cannot fail. */
   action.sa_handler = exit_on_signal;
   action.sa_flags = 0;
-  /* Every signal blocked while the handler runs: it never returns, so a second
-     signal arriving in the middle would only interrupt the cleanup. */
+  /* Every signal is blocked while the handler runs. */
   (void)sigfillset(&action.sa_mask);
 
   (void)sigaction(SIGINT, &action, NULL);

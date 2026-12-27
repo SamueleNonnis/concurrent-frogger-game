@@ -2,9 +2,7 @@
 
 int main(){
 
-    /* ERR is the ncurses "no key read" value. The loop below tests this
-       variable before getch() ever assigns it, so it must start at something
-       that is not QUIT, or the game can exit before drawing anything. */
+    /* No key yet: the loop tests it before the first getch. */
     int key = ERR;
     struct game_info player_info;
     

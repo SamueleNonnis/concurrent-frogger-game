@@ -15,7 +15,7 @@
 
 /* ----- Data structures of the thread version ----- */
 
-/* The signals the entity threads read, without a lock. Written by run_control once per update. */
+/* Written by run_control once per update, read by the entity threads without a lock. */
 struct published_signals {
     atomic_int carrier_lane;
     atomic_bool stop_frog_projectile;
@@ -54,13 +54,13 @@ extern sem_t full;                                          /* used slots of the
 /* Atomic: read without a lock by every entity thread and by the drawing code. */
 extern atomic_bool pause_flag;                              /* true while the game is paused */
 
-/* Atomic: set by the creator before pthread_create, cleared by the projectile, read by the creator. */
+/* Atomic: set by the frog or the plant that fires, cleared by the projectile. */
 extern atomic_bool projectile_active[PROJECTILE_COUNT];     /* true while the projectile of the slot is flying */
 extern struct entity shooters[PROJECTILE_COUNT];            /* the entity that fires, for each slot */
 /* Atomic: written by run_control, read without a lock by the projectile threads. */
 extern atomic_bool round_over;                              /* the round is over: the projectiles must stop */
 
-/* The projectile threads are created by the frog and by the plants. Slot 0 is the frog, 1 to 3 the plants. */
+/* The projectile threads. Slot 0 is for the frog, 1 to 3 for the plants. */
 extern pthread_t projectile_threads[PROJECTILE_COUNT];      /* joined at the end of the round */
 extern bool projectile_joinable[PROJECTILE_COUNT];          /* true while the slot has a thread to join */
 

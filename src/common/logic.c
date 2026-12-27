@@ -375,9 +375,7 @@ int find_den(struct entity frog){
       return 5;
   }
 
-  /* Reached when the frog is off the den row, and also when it is on the den
-     row but between two dens. Without this the function could end without
-     returning a value and the caller would read whatever was in the register. */
+  /* off the den row, or between two dens */
   return -1;
 }
 
@@ -407,8 +405,7 @@ void update_lives_and_dens(struct game_info *player_info){
     player_info->lives--;
   else if(player_info->round_end.den_reached==true){
     player_info->dens_left--;
-    /* Dens are numbered 1 to 5, closed_dens is indexed 0 to 4. Only the flag was
-       checked here, never the value used as the index. */
+    /* dens go from 1 to 5, closed_dens from 0 to 4 */
     if(player_info->round_end.den_id>=1 && player_info->round_end.den_id<=5)
       player_info->closed_dens[player_info->round_end.den_id-1]=1;
   }
@@ -601,9 +598,7 @@ void handle_collisions(struct entity entities[ENTITY_COUNT], struct collision_si
         }
       }
   } 
-  /* the plant killed is hidden: clear the signal and give the points */
-  /* killed_plant_id holds a plant object id, or INIT_VAL (-100) when no plant
-     was hit. With INIT_VAL the index below evaluated to -106. */
+  /* the plant killed is hidden: clear the signal, give the points. Plant n is in slot n-6 */
   if(signals->killed_plant_id>=ID_PLANT_1 && signals->killed_plant_id<=ID_PLANT_3
      && entities[signals->killed_plant_id-6].x == -1){
     signals->killed_plant_id=INIT_VAL;
@@ -611,9 +606,6 @@ void handle_collisions(struct entity entities[ENTITY_COUNT], struct collision_si
   }
   /* a den already closed kills the frog, an open one gives points */
   signals->den_id=find_den(entities[0]);
-  /* find_den returns -1 whenever the frog is not in a den, which is most of
-     the time, so closed_dens was read two elements before its start on almost
-     every call. Dens are numbered 1 to 5, closed_dens is indexed 0 to 4. */
   if(signals->den_id>=1 && signals->den_id<=5){
     if(player_info->closed_dens[signals->den_id-1]==1)
       signals->frog_dead=true;

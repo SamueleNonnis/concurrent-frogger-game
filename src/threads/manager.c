@@ -22,7 +22,7 @@ atomic_int time_left;
 
 
 /**
- * @brief Empty: the threads live inside this process and go with it when the signal handler exits
+ * @brief Does nothing: the threads end with the process
  */
 void stop_entities(void) {
 }
@@ -115,7 +115,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
   struct crocodile_args crocodiles[8];
   struct control_args control = { player_info, info_win, game_box };
   
-  /* SIGWINCH only for run_control, the thread inside ncurses: the threads below inherit it blocked. */
+  /* Only run_control takes SIGWINCH: the threads created here inherit it blocked. */
   mask_sigwinch(SIG_BLOCK);
 
   srand(time(NULL));
@@ -170,7 +170,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
       report_pthread_error(pthread_join(threads[i], NULL), "pthread_join");
     }
 
-    /* Projectiles last, when no thread can create them. Cancel first: one could wait forever on a full buffer. */
+    /* Projectiles last, when no thread can create them. One may be waiting on a full buffer. */
     for (int i = 0; i < PROJECTILE_COUNT; i++) {
       if (projectile_joinable[i]) {
         (void)pthread_cancel(projectile_threads[i]);  /* not joined yet: cannot fail */

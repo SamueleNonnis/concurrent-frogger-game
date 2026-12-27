@@ -13,8 +13,7 @@
 #include <string.h>
 #include <termios.h>
 
-/* Return values not checked on purpose: ncurses calls whose failure only changes
-   the drawing, memset, sleep in the pause loops, and initscr, which exits on error. */
+/* Results not checked: ncurses drawing calls, memset, sleep. initscr exits on error. */
 
 
 /* --- Screen --- */

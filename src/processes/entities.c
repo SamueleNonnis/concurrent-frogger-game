@@ -57,23 +57,15 @@ void run_crocodile(int w_fd_entities, int w_fd_carried, int r_fd_signals, int la
 /**
  * @brief Makes a projectile die with the process that created it
  * 
+ * A projectile is a grandchild of main, and the signal handler kills only the children.
+ * prctl exists only on Linux
+ * 
  * @param parent Pid of the creator, read before the fork
  */
 static void die_with_parent(pid_t parent){
 
-    /* The projectile is a grandchild of main: the signal handler kills the
-       fourteen round processes it has registered and knows nothing about this
-       one, which can sit in napms for up to four seconds before its first
-       write. PR_SET_PDEATHSIG has the kernel send SIGKILL here the moment the
-       process that forked it dies, so no projectile outlives the game.
-
-       The getppid check covers the window between fork and prctl: a parent
-       dying in there would leave the request set too late, and nobody would
-       ever send that signal.
-
-       prctl is a Linux system call with no POSIX equivalent, so from here on
-       the game builds on Linux and nowhere else. */
     (void)prctl(PR_SET_PDEATHSIG, SIGKILL);  /* valid signal: cannot fail */
+    /* the creator died before prctl: no signal would arrive */
     if(getppid() != parent)
         _exit(0);
 }
@@ -95,9 +87,7 @@ void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *key
     
     int key;
 
-    /* pid of the projectile child, or -1 when no projectile is in flight.
-       The pid is the state, so no separate status flag is needed. */
-    pid_t projectile_pid = -1;
+    pid_t projectile_pid = -1;                                              /* -1 when no projectile is in flight */
     pid_t frog_pid = getpid();                                              /* the projectile compares it with its parent */
 
     init_frog(&frog);
@@ -121,10 +111,7 @@ void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *key
         move_frog(&frog, key);
         write_pipe(w_fd_entities,&frog,sizeof(frog));
 
-        /* Reap the projectile child once it has exited, then the frog can fire
-           again. waitpid returns 0 while the child is still running, the pid
-           when it is reaped, and -1 on error: both non-zero cases mean there is
-           no child left to wait for. */
+        /* wait for the projectile if it has ended: waitpid returns 0 while it is running */
         if(projectile_pid > 0 && waitpid(projectile_pid, NULL, WNOHANG) != 0)
             projectile_pid = -1;
 
@@ -158,9 +145,7 @@ void run_plant(int w_fd_entities, int r_fd_signals, int plant_id){
     srand(getpid());                                                        /* a different seed in each process */
     struct entity plant;
     struct collision_signals signals;
-    /* pid of the projectile child, or -1 when no projectile is in flight.
-       The pid is the state, so no separate status flag is needed. */
-    pid_t projectile_pid = -1;
+    pid_t projectile_pid = -1;                                              /* -1 when no projectile is in flight */
     pid_t plant_pid = getpid();                                             /* the projectile compares it with its parent */
     int shot_delay=(rand()%PLANT_SHOT_DELAY_RANGE)+PLANT_SHOT_DELAY_MIN;    /* wait before each shot, in milliseconds */
     
@@ -181,8 +166,7 @@ void run_plant(int w_fd_entities, int r_fd_signals, int plant_id){
             napms((rand()%PLANT_RESPAWN_DELAY_RANGE)+PLANT_RESPAWN_DELAY_MIN);  /* random wait before it shows up */
         }
 
-        /* Reap the projectile child once it has exited, then the plant can fire
-           again. See the same block in run_frog() for why the test is != 0. */
+        /* as for the frog: wait for the projectile if it has ended */
         if(projectile_pid > 0 && waitpid(projectile_pid, NULL, WNOHANG) != 0)
             projectile_pid = -1;
 

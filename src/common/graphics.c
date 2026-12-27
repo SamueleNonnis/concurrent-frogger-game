@@ -355,7 +355,7 @@ void restore_windows(WINDOW* info_win, WINDOW* game_box){
   if (getmaxy(info_win) == MAXY && getmaxx(info_win) == MAXX && getmaxy(game_box) == MAXY-4 && getmaxx(game_box) == MAXX)
     return;
 
-  /* ncurses does not regrow game_box after a shrink; clear() wipes what a larger window left behind. */
+  /* ncurses does not regrow game_box after a shrink. clear() wipes what is left outside. */
   if (wresize(info_win, MAXY, MAXX) == OK && wresize(game_box, MAXY-4, MAXX) == OK) {
     clear();
     refresh();
@@ -461,8 +461,7 @@ void init_colors(){
 
 /* ----- Sprites ----- */
 
-/* LIFE_WIDTH is the on-screen width of the sprite. The array needs one
-   extra byte for the string terminator: without it "%s" reads past the end. */
+/* LIFE_WIDTH columns, plus the string terminator. */
 char life_sprite[LIFE_WIDTH + 1]= "<3";                                                 
 
 char welcome_screen[Y_PLAYGROUND][X_PLAYGROUND]={    " _____   ____     ___     ____    ____   _____   ____",
