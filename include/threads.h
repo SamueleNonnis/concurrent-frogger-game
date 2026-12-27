@@ -13,35 +13,6 @@
 #define NUMERO_PROIETTILI 4         /*PROIETTILI CONTEMPORANEI: 1 DELLA RANA E 1 PER OGNUNA DELLE 3 PIANTE*/
 
 
-/*UTILIZZATA PER RACCOGLIERE INFORMAZIONI DEL GIOCATORE*/ 
-struct gameInfo {
-    int vite;               /* VITE RIMASTE*/
-    int taneRimaste;        /* TANE RIMASTE*/
-    int tempoResiduo;       /* TEMPO RESIDUO*/
-    int punteggio;          /* PUNTEGGIO ACCUMULATO*/
-
-    int schemaTane[5];      /* INDICA SE E QUALI TANE SONO CHIUSE O ANCORA APERTE*/
-
-    struct segnaliManche segnaliManche; /* PER SEGNALARE LA FINE DELLA MANCHE*/
-};
-
-
-/* The collision signals. mancheControl works on its own copy. */
-struct segnali {
-    int idCoccodrilloTrasportoRana;	    /* ID COCCODRILLO CHE TRASPORTA LA RANA*/
-    bool disattivaProiettileRana;       /* FLAG PER DISATTIVARE IL PROIETTILE DELLA RANA*/
-    bool ranaAnnegata;                  /* FLAG PER SEGNALARE IN GENERALE LA MORTE DELLA RANA NELLE COLLISIONI*/
-
-    int nemicoColpito;                  /* ID COCCODRILLO COLPITO DA RANA*/
-    int idPiantaUccisa;                 /* ID PIANTA COLPITA DA RANA*/
-
-    int idProiettilePiantaColliso;      /* ID DEL PROIETTILE DELLA PIANTA CHE HA COLLISO*/
-
-    int idTanaChiusa;                   /* NUMERO DELLA TANA CHIUSA*/
-    bool flagPuntiProgresso[15];        /* FLAG PER ATTRIBUZIONE DEI PUNTI BASATI SUL PROGRESSO DELLA RANA NEL GIOCO*/
-};
-
-
 /* ----------------- STRUTTURE DATI SPECIFICHE PER LA VERSIONE THREAD -----------------*/
 
 /* The signals the entity threads read, without a lock. Written by mancheControl once per update. */
@@ -124,32 +95,7 @@ void* timerManche(void* arg);
 void* mancheControl(void* arg);
 
 
-/* --- GRAFICA ---*/
-void graficaFinePartita(WINDOW* finestra, struct gameInfo playerInfo);
-void graficaFineManche(WINDOW* infoWin, WINDOW* gameBox, struct gameInfo playerInfo);
-void aggiornaGrafica(WINDOW* infoWin, WINDOW* gameBox, struct posizione posizioni_entita[NUMERO_ENTITA], struct gameInfo playerInfo);
-void ripristinaFinestre(WINDOW* infoWin, WINDOW* gameBox);
-void stampaSprite(WINDOW* finestra, struct posizione entita);
-void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]);
-void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo);
-
-
-/* --- DATI DEGLI OGGETTI --- */
-void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari);
-
-
 /* --- GESTIONE DELLA MANCHE --- */
-void initSegnaliCollisioni(struct segnali *segnaliCollisioni);
-void aggiornaPosizioni(struct posizione posizioni_entita[NUMERO_ENTITA]);
-void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo);
-bool controlloFineManche(struct gameInfo *playerInfo, struct segnali segnaliCollisioni);
-
-
-/* --- GESTIONE DELLA PARTITA --- */
-void initPlayerInfo(struct gameInfo *playerInfo);
-bool checkFinePartita(struct gameInfo playerInfo);
-void initSegnaliManche(struct segnaliManche *segnaliManche);
 void gestoreThread(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox);
-void calcolaViteETane(struct gameInfo *playerInfo);
 
 #endif

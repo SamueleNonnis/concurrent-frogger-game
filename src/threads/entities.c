@@ -32,14 +32,7 @@ void* coccodrillo(void* arg) {
         }
                              
         if(published.nemicoColpito==flusso)                                 //SE IL COCCODRILLO NEMICO VIENE COLPITO SI TRASFORMA IN BUONO
-        {
-            pos_coccodrillo.tipo=BUONO;
-            if(pos_coccodrillo.direzione==VERSO_DESTRA)
-                pos_coccodrillo.idOggetto=ID_BUONO_DX;
-            else
-                pos_coccodrillo.idOggetto=ID_BUONO_SX;
-            idCoccodrillo=pos_coccodrillo.idOggetto;
-        }
+            convert_crocodile(&pos_coccodrillo, &idCoccodrillo);
 
         if(!immersione){
             muoviCoccodrillo(&pos_coccodrillo);                             //MOVIMENTO DEL COCCODRILLO SOLO SE NON SI STA IMMERGENDO
@@ -309,7 +302,12 @@ void* mancheControl(void* arg) {
     const struct control_args *args = arg;
     struct gameInfo *playerInfo = args->playerInfo;
     struct posizione posizioni_entita[NUMERO_ENTITA];                       //STRUTTURA DATI PER MEMORIZZARE LE POSIZIONI DELLE ENTITA
+    struct posizione received;                                              /* the last position taken from the buffer */
     struct segnali segnaliCollisioni;                                       /* own copy: the entity threads read published */
+
+    /* The line of the info bar about the pause key: yellow while playing, green while paused. */
+    static const struct notice pause_notice = { "[PRESS <P> TO PAUSE   THE GAME]", 2 };
+    static const struct notice restart_notice = { "[PRESS <P> TO RESTART THE GAME]", 1 };
 
     /* The thread that draws with ncurses is the only one that takes SIGWINCH. */
     mascheraSigwinch(SIG_UNBLOCK);
@@ -323,7 +321,8 @@ void* mancheControl(void* arg) {
             sleep(1);                                                       //ATTENDE FINO A QUANDO PAUSA VIENE INTERROTTA
         }
 
-        aggiornaPosizioni(posizioni_entita);                                //AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE POSIZIONI DELLE ENTITA' (LEGGE DA BUFFER)
+        consumaCoordinate(&received);                                       //CONSUMA UN OGGETTO DAL BUFFER COORDINATE
+        aggiornaPosizioni(received, posizioni_entita);                      //AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE POSIZIONI DELLE ENTITA'
 
         playerInfo->tempoResiduo=time_left;                                 /* read once per update */
 
@@ -331,9 +330,11 @@ void* mancheControl(void* arg) {
 
         publish_signals(&segnaliCollisioni);                                /* once per update, before drawing */
          
-        aggiornaGrafica(args->infoWin, args->gameBox, posizioni_entita, *playerInfo); //STAMPA A VIDEO INFORMAZIONI DI GIOCO E OGGETTI
+        aggiornaGrafica(args->infoWin, args->gameBox, posizioni_entita, *playerInfo, pause_flag ? &restart_notice : &pause_notice); //STAMPA A VIDEO INFORMAZIONI DI GIOCO E OGGETTI
 
-        if(controlloFineManche(playerInfo, segnaliCollisioni)==true){       //CHECK DELLO STATO DELLA MANCHE
+        int outcome=controlloFineManche(*playerInfo, segnaliCollisioni);    //CHECK DELLO STATO DELLA MANCHE
+        if(outcome!=ROUND_RUNNING){
+            set_round_outcome(&playerInfo->segnaliManche, outcome);
             termineManche=true;                                             //SEGNALE DI TERMINAZIONE MANCHE PER I THREAD PROIETTILI
             pthread_exit(NULL);                                             //TERMINAZIONE DEL THREAD
         }

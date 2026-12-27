@@ -77,6 +77,11 @@
 #define HIDE -1                     /*VALORE UTILIZZATO PER NASCONDERE DALLO SCHERMO I PROIETTILI QUANDO COLLIDONO*/
 #define PROBABILITA_NEMICI 20       /*PROBABILITA' SPAWN COCCODRILLI NEMICI*/
 
+/* How a manche ends. From 1 to 5 it is the den the frog has reached. */
+#define ROUND_RUNNING -1
+#define ROUND_TIME_OVER 0
+#define ROUND_FROG_DEAD 6
+
 
 /*--- TIMEOUT E TEMPISTICHE---*/
 #define TIMEOUT_IMMERSIONE 100      /*TIMEOUT PER ANIMAZIONE COCCODRILLO (LAMPEGGIA IN CASO DI IMMERSIONE/RAGGIUNGIMENTO BORDO)*/
@@ -153,6 +158,43 @@ struct segnaliManche {
 };
 
 
+/*UTILIZZATA PER RACCOGLIERE INFORMAZIONI DEL GIOCATORE*/ 
+struct gameInfo {
+    int vite;               /* VITE RIMASTE*/
+    int taneRimaste;        /* TANE RIMASTE*/
+    int tempoResiduo;       /* TEMPO RESIDUO*/
+    int punteggio;          /* PUNTEGGIO ACCUMULATO*/
+
+    int schemaTane[5];      /* INDICA SE E QUALI TANE SONO CHIUSE O ANCORA APERTE*/
+
+    struct segnaliManche segnaliManche; /* PER SEGNALARE LA FINE DELLA MANCHE*/
+};
+
+
+/* The collision signals. mancheControl writes them, the entities get a copy. */
+struct segnali {
+    int idCoccodrilloTrasportoRana;	    /* ID COCCODRILLO CHE TRASPORTA LA RANA*/
+    int x_ranaSalita;                   /* COORDINATA X NEL MOMENTO IN CUI LA RANA SALE SUL COCCODRILLO*/
+    bool disattivaProiettileRana;       /* FLAG PER DISATTIVARE IL PROIETTILE DELLA RANA*/
+    bool ranaAnnegata;                  /* FLAG PER SEGNALARE IN GENERALE LA MORTE DELLA RANA NELLE COLLISIONI*/
+
+    int nemicoColpito;                  /* ID COCCODRILLO COLPITO DA RANA*/
+    int idPiantaUccisa;                 /* ID PIANTA COLPITA DA RANA*/
+
+    int idProiettilePiantaColliso;      /* ID DEL PROIETTILE DELLA PIANTA CHE HA COLLISO*/
+
+    int idTanaChiusa;                   /* NUMERO DELLA TANA CHIUSA*/
+    bool flagPuntiProgresso[15];        /* FLAG PER ATTRIBUZIONE DEI PUNTI BASATI SUL PROGRESSO DELLA RANA NEL GIOCO*/
+};
+
+
+/* An optional line of the info bar: its text and its colour pair. */
+struct notice {
+    const char *text;
+    int color;
+};
+
+
 /*--- SPRITE ---*/
 extern char benvenuto[Y_PLAYGROUND][X_PLAYGROUND];
 extern char gameOver[Y_PLAYGROUND][X_PLAYGROUND];
@@ -166,6 +208,13 @@ extern char vita[LUNGHEZZA_VITA + 1];
 /* ----------------- PROCEDURE E FUNZIONI -----------------*/
 
 /* --- GRAFICA ---*/
+void graficaFinePartita(WINDOW* finestra, struct gameInfo playerInfo);
+void graficaFineManche(WINDOW* infoWin, WINDOW* gameBox, struct gameInfo playerInfo);
+void aggiornaGrafica(WINDOW* infoWin, WINDOW* gameBox, struct posizione posizioni_entita[NUMERO_ENTITA], struct gameInfo playerInfo, const struct notice *notice);
+void ripristinaFinestre(WINDOW* infoWin, WINDOW* gameBox);
+void stampaSprite(WINDOW* finestra, struct posizione entita);
+void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]);
+void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo, const struct notice *notice);
 void gameColors();
 
 
@@ -182,8 +231,10 @@ void muoviCoccodrillo(struct posizione *coccodrillo);
 void initRana(struct posizione *rana);
 void initProiettile(struct posizione *proiettile, struct posizione pos_oggettoPartenza);
 void initPianta(struct posizione *pianta, int id);
+void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari);
 void initTimeoutCoccodrillo(int *timeout, int flusso);
 void setTipoCoccodrillo(struct posizione *coccodrillo);
+void convert_crocodile(struct posizione *coccodrillo, int *idCoccodrillo);
 bool immersioneCoccodrillo(int timeout, int *i, struct posizione *pos_coccodrillo, int *idCoccodrillo);
 
 
@@ -194,9 +245,18 @@ int rilevaTana(struct posizione rana);
 
 /* --- GESTIONE DELLA MANCHE --- */
 void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]);
+void initSegnaliCollisioni(struct segnali *segnaliCollisioni);
+void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni_entita[NUMERO_ENTITA]);
+void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo);
+int controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollisioni);
+void set_round_outcome(struct segnaliManche *segnaliManche, int outcome);
 
 
 /* --- GESTIONE DELLA PARTITA --- */
 void installaGestoreSegnali();
+void initPlayerInfo(struct gameInfo *playerInfo);
+void initSegnaliManche(struct segnaliManche *segnaliManche);
+bool checkFinePartita(struct gameInfo playerInfo);
+void calcolaViteETane(struct gameInfo *playerInfo);
 
 #endif

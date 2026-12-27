@@ -1,4 +1,4 @@
-#include "processes.h"
+#include "game.h"
 
 /**
  * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE I DATI DELLA RANA
@@ -6,7 +6,7 @@
  * @param rana STRUTTURA DATI DA INIZIALIZZARE
  */
 void initRana(struct posizione *rana){
-  memset(rana, 0, sizeof(*rana));  //AZZERA TUTTA LA STRUTTURA: VIAGGIA INTERA SU UNA PIPE
+  memset(rana, 0, sizeof(*rana));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
   rana->idOggetto=ID_RANA;
   rana->x=START_X_RANA;
   rana->y=START_Y_RANA;
@@ -21,7 +21,7 @@ void initRana(struct posizione *rana){
  * @param pos_oggettoPartenza STRUTTURA DATI DELL'OGGETTO CHE SPARA IL PROIETTILE
  */
 void initProiettile(struct posizione *proiettile, struct posizione pos_oggettoPartenza){
-  memset(proiettile, 0, sizeof(*proiettile));  //AZZERA TUTTA LA STRUTTURA: VIAGGIA INTERA SU UNA PIPE
+  memset(proiettile, 0, sizeof(*proiettile));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
 
   //ID PROIETTILE RANA
   if(pos_oggettoPartenza.idOggetto==ID_RANA)
@@ -47,9 +47,10 @@ void initProiettile(struct posizione *proiettile, struct posizione pos_oggettoPa
  * 
  * @param coccodrillo STRUTTURA DATI DA INIZIALIZZARE
  * @param flusso      ID DEL FLUSSO DEL COCCODRILLO
+ * @param direzioneFlussiPari DIREZIONE DEI FLUSSI PARI
  */
 void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari){
-  memset(coccodrillo, 0, sizeof(*coccodrillo));  //AZZERA TUTTA LA STRUTTURA: VIAGGIA INTERA SU UNA PIPE
+  memset(coccodrillo, 0, sizeof(*coccodrillo));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
 
   //DIREZIONE STABILITA CASUALMENTE INDIPENDENTEMENTE DAL FLUSSO
   //coccodrillo->direzione = (rand()%VERSO_SINISTRA)+VERSO_DESTRA;  
@@ -116,6 +117,22 @@ void setTipoCoccodrillo(struct posizione *coccodrillo){
 
 
 /**
+ * @brief Turns an enemy crocodile into a good one, after the frog has hit it
+ * 
+ * @param coccodrillo   The crocodile
+ * @param idCoccodrillo The id it takes back after a dive
+ */
+void convert_crocodile(struct posizione *coccodrillo, int *idCoccodrillo){
+  coccodrillo->tipo=BUONO;
+  if(coccodrillo->direzione==VERSO_DESTRA)
+    coccodrillo->idOggetto=ID_BUONO_DX;
+  else
+    coccodrillo->idOggetto=ID_BUONO_SX;
+  *idCoccodrillo=coccodrillo->idOggetto;
+}
+
+
+/**
  * @brief GENERA UN VALORE DI TIMEOUT PER REGOLARE LA VELOCITA' DEL COCCODRILLO IN BASE AL FLUSSO
  * 
  * @param timeout PUNTATORE AL VALORE DI TIMEOUT
@@ -159,7 +176,7 @@ void initTimeoutCoccodrillo(int *timeout, int flusso){
  * @param id     ID DELL'OGGETTO PIANTA DA INIZIALIZZARE
  */
 void initPianta(struct posizione *pianta, int id){
-  memset(pianta, 0, sizeof(*pianta));  //AZZERA TUTTA LA STRUTTURA: VIAGGIA INTERA SU UNA PIPE
+  memset(pianta, 0, sizeof(*pianta));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
 
   //ARRAY CHE CONTIENE TUTTE LE POSSIBILI COORDINATE X NELLE QUALI UNA PIANTA PUO' ESSER GENERATA
   int coordinatePiante[24];
@@ -220,19 +237,18 @@ void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]){
 
 /**
  * @brief INIZIALIZZA LA STRUTTURA DATI CHE CONTIENE LE INFORMAZIONI RIGUARDO LE COLLISIONI
+ * 
+ * @param segnaliCollisioni STRUTTURA DATI DA INIZIALIZZARE
  */
 void initSegnaliCollisioni(struct segnali *segnaliCollisioni){
-  memset(segnaliCollisioni, 0, sizeof(*segnaliCollisioni));  //AZZERA TUTTA LA STRUTTURA: VIAGGIA INTERA SU UNA PIPE
+  memset(segnaliCollisioni, 0, sizeof(*segnaliCollisioni));  //AZZERA TUTTA LA STRUTTURA: NEI PROCESSI VIAGGIA INTERA SU UNA PIPE
   segnaliCollisioni->idCoccodrilloTrasportoRana=-1;
-  segnaliCollisioni->direzioneTrasporto=0;
-  segnaliCollisioni->y_ranaSalita=INIT_VAL;
   segnaliCollisioni->x_ranaSalita=INIT_VAL;
 
   segnaliCollisioni->disattivaProiettileRana=false;
 
   segnaliCollisioni->nemicoColpito=INIT_VAL;
 
-  segnaliCollisioni->disattivaProiettilePianta=false;
   segnaliCollisioni->idProiettilePiantaColliso=INIT_VAL;
 
   segnaliCollisioni->idPiantaUccisa=INIT_VAL;
@@ -391,18 +407,6 @@ int rilevaTana(struct posizione rana){
 
 
 /**
- * @brief IN MEMORIA FUNCTIONIS QUAE DOLORES CAPITIS INNUMERABILES SOLVIT
- * 
- * @param finestra  FINESTRA STAMPA 
- * @param x         INFO DA STAMPARE
- */
-void debug(WINDOW* finestra, int x){
-  mvwprintw(finestra, 2, 3, "x- %d", x);
-  wrefresh(finestra);
-}
-
-
-/**
  * @brief CONTROLLO CONDIZIONI DI FINE PARTITA (TANE O VITE ESAURITE)
  * 
  * @param playerInfo  STRUTTURA CHE CONTIENE I DATI DEL GIOCATORE
@@ -419,7 +423,7 @@ bool checkFinePartita(struct gameInfo playerInfo){
 /**
  * @brief CALCOLO PUNTEGGIO DOPO TERMINAZIONE MANCHE
  * 
- * @param playerInfo 
+ * @param playerInfo  STRUTTURA CHE CONTIENE I DATI DEL GIOCATORE
  */
 void calcolaViteETane(struct gameInfo *playerInfo){
   if(playerInfo->segnaliManche.ranaMorta==true)           //VITA RIMOSSA SE RANA MORTA
@@ -441,127 +445,46 @@ void calcolaViteETane(struct gameInfo *playerInfo){
  * 
  * @param playerInfo        STRUTTURA CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
  * @param segnaliCollisioni STRUTTURA CHE CONTIENE LE INFORMAZIONI RIGUARDO LE COLLISIONI
- * @param status            PUNTATORE ALLA VARIABILE CHE CONTERRA' LO STATUS DI FINE MANCHE
- * @return true             RENDE TRUE SE MANCHE TERMINATA
- * @return false            RENDE FALSE SE MANCHE PROSEGUE
+ * @return int              ROUND_RUNNING, ROUND_TIME_OVER, ROUND_FROG_DEAD, or the number of the den reached, 1 to 5
  */
-bool controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollisioni, int *status){
+int controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollisioni){
 
-  if(segnaliCollisioni.ranaAnnegata){           //RANA ANNEGATA FA TERMINARE LA MANCHE
-    *status=6;
-    return false;
-  }
-  else if (segnaliCollisioni.idTanaChiusa>0)    //TANA CHIUSA FA FERMINARE LA MANCHE
-  {
-    *status=segnaliCollisioni.idTanaChiusa;
-    return false;  
-  }
-  else if (playerInfo.tempoResiduo==0)          //TEMPO SCADUTO FA TERMINARE LA MANCHE
-  {
-    *status=0;
-    return false;  
-  }
+  if(segnaliCollisioni.ranaAnnegata)            //RANA ANNEGATA FA TERMINARE LA MANCHE
+    return ROUND_FROG_DEAD;
+  else if(segnaliCollisioni.idTanaChiusa>0)     //TANA CHIUSA FA TERMINARE LA MANCHE
+    return segnaliCollisioni.idTanaChiusa;
+  else if(playerInfo.tempoResiduo==0)           //TEMPO SCADUTO FA TERMINARE LA MANCHE
+    return ROUND_TIME_OVER;
 
-  return true;                                  //MANCHE PROSEGUE NORMALMENTE
+  return ROUND_RUNNING;                         //MANCHE PROSEGUE NORMALMENTE
 }
 
 
 /**
- * @brief CARICA I DATI SALVATI SU FILE TEMPORANEO DAL PROCESSO MANCHE CONTROL
+ * @brief Records how the manche ended
  * 
- * @param playerInfo   STRUTTURA CONTENENTE I DATI DEL GIOCATORE
+ * @param segnaliManche Where the flags are set
+ * @param outcome       The value controlloFineManche returned
  */
-void caricaDatiFineManche(struct gameInfo *playerInfo){
-
-  /* The manche control process writes this file just before exiting, so a
-     missing or truncated file means that process died first. That used to call
-     exit(1) with ncurses still up: the message landed on a screen nobody reads,
-     the game died mid-partita and the terminal stayed in raw mode.
-
-     The fallback is 6, "frog dead". It is the conservative reading of a manche
-     that ended without reaching a den, and it keeps the game loop moving: a
-     manche that changes neither vite nor taneRimaste never satisfies
-     checkFinePartita, so a silent fallback of "nothing happened" would spin
-     forever. The score keeps its current value rather than an unread one. */
-  int punteggio = playerInfo->punteggio;
-  int segnaleFineManche = 6;
-
-  //APRE FILE IN MODALITA' LETTURA
-  FILE *file = fopen("punteggio.txt", "r");
-  if (file != NULL) {
-
-    /* Both fields are taken only if fscanf reports one conversion. On a
-       matching failure fscanf leaves the offending text in the stream, so a
-       malformed first field makes the second read fail too and both keep the
-       fallback. Values outside 0..6 are rejected here because the mapping
-       below covers exactly that range and would otherwise set no flag at all. */
-    int valoreLetto;
-    if (fscanf(file, "%d", &valoreLetto) == 1)
-      punteggio = valoreLetto;
-    if (fscanf(file, "%d", &valoreLetto) == 1 && valoreLetto >= 0 && valoreLetto <= 6)
-      segnaleFineManche = valoreLetto;
-
-    //CHIUDE E RIMUOVE IL FILE TEMPORANEO
-    /* The data is already read, and the next manche rewrites the file. */
-    (void)fclose(file);
-    (void)remove("punteggio.txt");
+void set_round_outcome(struct segnaliManche *segnaliManche, int outcome){
+  if(outcome==ROUND_TIME_OVER)
+    segnaliManche->tempoScaduto=true;
+  else if(outcome>=1 && outcome<=NUMERO_TANE){
+    segnaliManche->tanaChiusa=true;
+    segnaliManche->idTanaChiusa=outcome;
   }
-
-  //COPIA IL PUNTEGGIO NELLA STRUTTURA DATI
-  playerInfo->punteggio=punteggio;
-
-  //COPIA IL VALORE DEL SEGNALE DI FINE MANCHE NELLA STRUTTURA DATI
-  if(segnaleFineManche==0)
-    playerInfo->segnaliManche.tempoScaduto=true;
-  else if(segnaleFineManche>=1 && segnaleFineManche<=5){
-    playerInfo->segnaliManche.tanaChiusa=true;
-    playerInfo->segnaliManche.idTanaChiusa=segnaleFineManche;
-  }
-  else if(segnaleFineManche==6)
-    playerInfo->segnaliManche.ranaMorta=true;
-
-}
-
-
-/**
- * @brief SALVA IL VALORE DEL PUNTEGGIO E IL VALORE DELLO STATUS DI FINE MANCHE IN UN FILE TEMPORANEO
- * 
- * @param playerInfo        STRUTTURA CHE CONTIENE LE INFORMAZIONI DEL GIOCATORE
- * @param statusFineManche  VARIABILE CHE CONTIENE LO STATUS DI FINE MANCHE
- */
-void salvaDatiFineManche(struct gameInfo *playerInfo, int statusFineManche) {
-    
-  /* This runs in the manche control child, with ncurses owning the terminal:
-     perror() would scribble on the game screen and exit(1) would take the
-     manche down for a file the parent can do without. The parent falls back
-     when the data is not there, so failing here is silent by design. */
-  FILE *file = fopen("punteggio.txt", "w");
-  if (file == NULL)
-    return;
-
-  //SCRIVE PUNTEGGIO E STATUS DI FINE MANCHE
-  bool scritturaRiuscita = (fprintf(file, "%d\n%d", playerInfo->punteggio, statusFineManche) >= 0);
-
-  /* fclose is where the buffer actually reaches the disk, so it can fail even
-     after fprintf reported success. A truncated file could still parse as a
-     valid score with a missing status, so it is removed instead: no file is a
-     state caricaDatiFineManche already handles. */
-  if (fclose(file) != 0 || !scritturaRiuscita)
-    (void)remove("punteggio.txt");  /* last resort: the parent checks what it reads */
+  else if(outcome==ROUND_FROG_DEAD)
+    segnaliManche->ranaMorta=true;
 }
 
 
 /**
  * @brief AGGIORNA LA STRUTTURA DATI CONTENENTE LE COORDINATE DEGLI OGGETTI CHE SI MUOVONO SULLA MAPPA
  * 
- * @param r_fd_coordinate   PUNTATORE AL LATO DI LETTURA PIPE PER TRASMISSIONE COORDINATE OGGETTI CHE SI MUOVONO SU MAPPE
+ * @param valore_letto      The object that has just moved
  * @param posizioni_entita  CONTIENE LE COORDINATE DEGLI OGGETTI CHE SI MUOVONO SULLA MAPPA
  */
-void aggiornaPosizioni(int r_fd_coordinate, struct posizione posizioni_entita[NUMERO_ENTITA]){
-
-  struct posizione valore_letto;                              //STRUTTURA DATI PRELEVATA DAL BUFFER COORDINATE
-  if(!leggiDaPipe(r_fd_coordinate,&valore_letto,sizeof(valore_letto)))//LEGGE LE COORDINATE DALLA PIPE COORDINATE
-    return;                                                     //NESSUNA COORDINATA LETTA
+void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni_entita[NUMERO_ENTITA]){
 
   //AGGIORNA COORDINATE RANA
   if(valore_letto.idOggetto==ID_RANA){         
@@ -602,18 +525,12 @@ void aggiornaPosizioni(int r_fd_coordinate, struct posizione posizioni_entita[NU
  * @brief AGGIORNA LA STRUTTURA DATI CHE REGISTRA LE COLLISIONI TRA OGGETTI 
  *        E SI OCCUPA DI AGGIORNARE IL PUNTEGGIO DEL GIOCATORE IN FUNZIONE DEGLI EVENTI
  * 
- * @param r_fd_timerManche  PUNTATORE AL LATO DI LETTURA PIPE PER TRASMISSIONE TEMPO DI MANCHE
  * @param posizioni_entita  CONTIENE LE COORDINATE DEGLI OGGETTI CHE SI MUOVONO SULLA MAPPA
  * @param segnaliCollisioni CONTIENE LE INFORMAZIONI RIGUARDO LE COLLISIONI
  * @param playerInfo        CONTIENE LE INFORMAZIONI DEL GIOCATORE.
  */
-void gestoreCollisioni(int r_fd_timerManche, struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo){
+void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo){
 
-  //LEGGE DA PIPE IL VALORE DEL TEMPO RESIDUO
-  int tempoLetto;
-  if(leggiDaPipe(r_fd_timerManche, &tempoLetto, sizeof(tempoLetto)))
-    playerInfo->tempoResiduo = tempoLetto;
-  
   //CONTROLLA SE LA RANA VIENE TRASPORTATA DA UN COCCODRILLO
   segnaliCollisioni->idCoccodrilloTrasportoRana=-1;
   for (int i = 8; i <= 15; i++)
@@ -626,7 +543,6 @@ void gestoreCollisioni(int r_fd_timerManche, struct posizione posizioni_entita[N
       }
       else{
         segnaliCollisioni->idCoccodrilloTrasportoRana=i-7;
-        segnaliCollisioni->y_ranaSalita=posizioni_entita[0].y;
         segnaliCollisioni->x_ranaSalita=posizioni_entita[0].x;
 
         //PUNTI PROGRESSO FLUSSO RAGGIUNTO
@@ -676,7 +592,6 @@ void gestoreCollisioni(int r_fd_timerManche, struct posizione posizioni_entita[N
   for (int i = 2; i < 5; i++)
   {
     if(posizioni_entita[i].idOggetto==segnaliCollisioni->idProiettilePiantaColliso && posizioni_entita[i].y==-1){
-      segnaliCollisioni->disattivaProiettilePianta=false;
       segnaliCollisioni->idProiettilePiantaColliso=INIT_VAL;
     }
   }
@@ -686,7 +601,6 @@ void gestoreCollisioni(int r_fd_timerManche, struct posizione posizioni_entita[N
       if(posizioni_entita[1].y >= 0 && posizioni_entita[1].y == posizioni_entita[indice].y){
         if(posizioni_entita[1].x == posizioni_entita[indice].x){
           segnaliCollisioni->disattivaProiettileRana=true;
-          segnaliCollisioni->disattivaProiettilePianta=true;
           segnaliCollisioni->idProiettilePiantaColliso=posizioni_entita[indice].idOggetto;
         }
       }
@@ -695,7 +609,6 @@ void gestoreCollisioni(int r_fd_timerManche, struct posizione posizioni_entita[N
   for (int id=ID_PROIETTILE_PIANTA_3, indice=2; id >= ID_PROIETTILE_PIANTA_1; id--, indice++){
       if(posizioni_entita[0].y == posizioni_entita[indice].y){
         if(posizioni_entita[0].x+2 == posizioni_entita[indice].x){
-          segnaliCollisioni->disattivaProiettilePianta=true;
           segnaliCollisioni->idProiettilePiantaColliso=id;
           segnaliCollisioni->ranaAnnegata=true;
         }

@@ -34,14 +34,7 @@ void coccodrillo(int w_fd_coordinate, int w_fd_trasporto, int r_fd_segnali, int 
             exit(0);                                                        //PIPE CHIUSA: TERMINA IL PROCESSO
             
         if(segnaliCollisioni.nemicoColpito==flusso)                         //SE IL COCCODRILLO NEMICO VIENE COLPITO SI TRASFORMA IN BUONO
-        {
-            pos_coccodrillo.tipo=BUONO;
-            if(pos_coccodrillo.direzione==VERSO_DESTRA)
-                pos_coccodrillo.idOggetto=ID_BUONO_DX;
-            else
-                pos_coccodrillo.idOggetto=ID_BUONO_SX;
-            idCoccodrillo=pos_coccodrillo.idOggetto;
-        }
+            convert_crocodile(&pos_coccodrillo, &idCoccodrillo);
             
         if(!immersione){
             muoviCoccodrillo(&pos_coccodrillo);                             //MOVIMENTO DEL COCCODRILLO SOLO SE NON SI STA IMMERGENDO
@@ -304,23 +297,28 @@ void mancheControl(int w_fd_segnali, int r_fd_coordinate, int r_fd_timerManche, 
     initPosizioniEntita(posizioni_entita);                                  //INIZIALIZZA LA STRUTTURA DATI PER LE POSIZIONI DELLE ENTITA
     initSegnaliCollisioni(&segnaliCollisioni);                              //INIZIALIZZA LA STRUTTURA DATI UTILIZZATA PER SEGNALARE COLLISIONI
 
-    bool mancheAttiva=true;                                                 //SEGNALA CHE LA MANCHE E' INIZIATA
-    int statusFineManche=INIT_VAL;                                          //INIZIALISSA LA VARIABILE PER LO STATUS DELLA MANCHE     
+    struct posizione received;                                              /* the last position read from the pipe */
+    int time_received;                                                      /* the last time read from the pipe */
+    int outcome=ROUND_RUNNING;                                              /* how the manche ended */
 
-    while(mancheAttiva){
+    while(outcome==ROUND_RUNNING){
             
-        aggiornaPosizioni(r_fd_coordinate, posizioni_entita);               //AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE POSIZIONI DELLE ENTITA' (LEGGE DA PIPE COORDINATE)
+        if(leggiDaPipe(r_fd_coordinate,&received,sizeof(received)))
+            aggiornaPosizioni(received, posizioni_entita);                  //AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE POSIZIONI DELLE ENTITA'
 
-        gestoreCollisioni(r_fd_timerManche, posizioni_entita, &segnaliCollisioni, playerInfo);//AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE COLLISIONI TRA ENTITA' E LEGGE IL TEMPO MANCHE
+        if(leggiDaPipe(r_fd_timerManche,&time_received,sizeof(time_received)))
+            playerInfo->tempoResiduo=time_received;                         //AGGIORNA IL TEMPO RESIDUO
+
+        gestoreCollisioni(posizioni_entita, &segnaliCollisioni, playerInfo);//AGGIORNA LA STRUTTURA DATI CHE TIENE TRACCIA DELLE COLLISIONI TRA ENTITA'
            
-        aggiornaGrafica(infoWin, gameBox, posizioni_entita, *playerInfo);   //STAMPA A VIDEO INFORMAZIONI DI GIOCO E OGGETTI
+        aggiornaGrafica(infoWin, gameBox, posizioni_entita, *playerInfo, NULL); //STAMPA A VIDEO INFORMAZIONI DI GIOCO E OGGETTI
 
-        mancheAttiva=controlloFineManche(*playerInfo, segnaliCollisioni, &statusFineManche);//CHECK DELLO STATO DELLA MANCHE
+        outcome=controlloFineManche(*playerInfo, segnaliCollisioni);        //CHECK DELLO STATO DELLA MANCHE
         
         scriviSuPipe(w_fd_segnali,&segnaliCollisioni,sizeof(segnaliCollisioni)); //SCRIVE SU PIPE LA STRUTTURA DATI AGGIORNATA PER LE COLLISIONI
     }
     
-    salvaDatiFineManche(playerInfo, statusFineManche);                      //SALVA PUNTEGGIO ED IL SEGNALE DI FINE MANCHE SU UN FILE TEMPORANEO
+    salvaDatiFineManche(playerInfo, outcome);                               //SALVA PUNTEGGIO ED IL SEGNALE DI FINE MANCHE SU UN FILE TEMPORANEO
     
     exit(0);                                                                //TERMINA IL PROCESSO
 }
