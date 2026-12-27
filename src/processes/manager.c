@@ -125,7 +125,7 @@ static void close_pipe(int fd) {
 
   /* A failed close is a bug, such as a descriptor closed twice. */
   if (close(fd) < 0)
-    perror("ERRORE close");
+    perror("close");
 }
 
 
@@ -142,7 +142,7 @@ void save_round_data(struct game_info *player_info, int outcome) {
      perror() would scribble on the game screen and exit(1) would take the
      round down for a file the parent can do without. The parent falls back
      when the data is not there, so failing here is silent by design. */
-  FILE *file = fopen("punteggio.txt", "w");
+  FILE *file = fopen("score.txt", "w");
   if (file == NULL)
     return;
 
@@ -153,7 +153,7 @@ void save_round_data(struct game_info *player_info, int outcome) {
      valid score with a missing status, so it is removed instead: no file is a
      state load_round_data already handles. */
   if (fclose(file) != 0 || !write_ok)
-    (void)remove("punteggio.txt");  /* last resort: the parent checks what it reads */
+    (void)remove("score.txt");  /* last resort: the parent checks what it reads */
 }
 
 
@@ -178,7 +178,7 @@ void load_round_data(struct game_info *player_info){
   int score = player_info->score;
   int outcome = ROUND_FROG_DEAD;
 
-  FILE *file = fopen("punteggio.txt", "r");
+  FILE *file = fopen("score.txt", "r");
   if (file != NULL) {
 
     /* Both fields are taken only if fscanf reports one conversion. On a
@@ -194,7 +194,7 @@ void load_round_data(struct game_info *player_info){
 
     /* The data is already read, and the next round rewrites the file. */
     (void)fclose(file);
-    (void)remove("punteggio.txt");
+    (void)remove("score.txt");
   }
 
   player_info->score=score;
@@ -216,7 +216,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
   static WINDOW *keyboard;                /* the pad the frog reads the keys from, created at the first round and kept */
   if (keyboard == NULL && (keyboard = newpad(1, 1)) == NULL) {
     endwin();
-    perror("ERRORE CREAZIONE FINESTRE");
+    perror("newpad");
     exit(1);
   }
 
@@ -234,13 +234,13 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
   sigset_t exit_signals, previous_mask;
 
   if (pipe(fd_entities) < 0 || pipe(fd_signals) < 0 || pipe(fd_carried) < 0 || pipe(fd_timer) < 0) {
-    perror("ERRORE CREAZIONE PIPE");
+    perror("pipe");
     exit(1);
   }
 
   /* the timer and the carried frog are read without waiting */
   if (fcntl(fd_timer[0], F_SETFL, O_NONBLOCK) < 0 || fcntl(fd_carried[0], F_SETFL, O_NONBLOCK) < 0) {
-    perror("ERRORE fcntl");
+    perror("fcntl");
     exit(1);
   }
 
@@ -264,7 +264,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
       pid_t pid = fork();
 
       if (pid < 0) {
-        perror("ERRORE FORK PROCESSI MANCHE");
+        perror("fork");
         exit(1);
       } 
       /* child */

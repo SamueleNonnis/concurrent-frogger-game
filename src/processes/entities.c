@@ -137,7 +137,7 @@ void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *key
             }
 
             else if(projectile_pid < 0 ){
-                perror("Errore nell'esecuzione della fork.");
+                perror("fork");
                 exit(1);
             }
         }
@@ -195,7 +195,7 @@ void run_plant(int w_fd_entities, int r_fd_signals, int plant_id){
             }
 
             else if(projectile_pid < 0 ){
-                perror("Errore nell'esecuzione della fork.");
+                perror("fork");
                 exit(1);
             }
         }

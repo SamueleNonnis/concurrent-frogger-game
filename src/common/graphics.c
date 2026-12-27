@@ -17,7 +17,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
       mvwprintw(window,y, x, " ");            
 
   /* game area */
-  if(strcmp(background, "playGround")==0){        
+  if(strcmp(background, "playground")==0){        
     for (y=1; y <= Y_PLAYGROUND; y++){
       for (x = 0; x <= X_PLAYGROUND; x++){
         mvwprintw(window,y, x, " ");
@@ -87,7 +87,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     } 
   }
   /* welcome screen */
-  else if(strcmp(background, "benvenuto")==0){
+  else if(strcmp(background, "welcome")==0){
     y=10; x=38;
 
     do{
@@ -105,7 +105,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
 
   }
   /* victory screen */
-  else if(strcmp(background, "vittoria")==0){
+  else if(strcmp(background, "victory")==0){
     y=10; x=44;
     do{
       mvwprintw(window,y, x,  "%s", victory_screen[index]);   
@@ -119,7 +119,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
 
   }
   /* defeat screen */
-  else if(strcmp(background, "sconfitta")==0){
+  else if(strcmp(background, "defeat")==0){
     y=10; x=38;
     do{
       mvwprintw(window,y, x,  "%s", defeat_screen[index]);    
@@ -132,7 +132,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     wrefresh(window);
   }  
   /* the frog is dead */
-  else if(strcmp(background, "ranaMorta")==0){
+  else if(strcmp(background, "frog_dead")==0){
     y=10; x=37;
     do{
       mvwprintw(window,y, x,  "%s", frog_dead_screen[index]);    
@@ -144,7 +144,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     wrefresh(window);
   } 
   /* the time is over */
-  else if(strcmp(background, "tempoScaduto")==0){
+  else if(strcmp(background, "time_over")==0){
     y=10; x=35;
     do{
       mvwprintw(window,y, x,  "%s", time_over_screen[index]);    
@@ -156,7 +156,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     wrefresh(window);
   } 
   /* a den has been reached */
-  else if(strcmp(background, "tanaChiusa")==0){
+  else if(strcmp(background, "den_reached")==0){
     y=10; x=43;
     do{
       mvwprintw(window,y, x,  "%s", den_reached_screen[index]); 
@@ -220,9 +220,9 @@ void draw_info(WINDOW* window, struct game_info player_info, const struct notice
 
   /* dens left after this one */
   if(player_info.dens_left-1!=1)
-    mvwprintw(window, 1, 1, "[%d TANE RIMASTE]", player_info.dens_left - 1);
+    mvwprintw(window, 1, 1, "[%d DENS LEFT]", player_info.dens_left - 1);
   else
-    mvwprintw(window, 1, 1, "[%d TANA RIMASTA]", player_info.dens_left - 1);
+    mvwprintw(window, 1, 1, "[%d DEN LEFT]", player_info.dens_left - 1);
 
   mvwprintw(window, 1, X_PLAYGROUND / 2 - 5, "[SCORE: %d]", player_info.score);
 
@@ -379,7 +379,7 @@ void draw_frame(WINDOW* info_win, WINDOW* game_box, struct entity entities[ENTIT
   draw_info(info_win, player_info, notice);
   box(info_win, 0, 0);
   wrefresh(info_win);
-  draw_background(game_box, "playGround", player_info.closed_dens);
+  draw_background(game_box, "playground", player_info.closed_dens);
   
   for (int index = ENTITY_COUNT-1; index >= 0; index--)      
     draw_sprite(game_box, entities[index]);                   /* the frog is the last, so it is on top */
@@ -405,13 +405,13 @@ void draw_round_end(WINDOW* info_win, WINDOW* game_box, struct game_info player_
 
   draw_info(info_win, player_info, NULL);
   if(player_info.round_end.frog_dead)
-    draw_background(game_box, "ranaMorta", NULL);
+    draw_background(game_box, "frog_dead", NULL);
   
   else if(player_info.round_end.time_over)
-    draw_background(game_box, "tempoScaduto", NULL);
+    draw_background(game_box, "time_over", NULL);
   
   else if(player_info.round_end.den_reached)
-    draw_background(game_box, "tanaChiusa", NULL);
+    draw_background(game_box, "den_reached", NULL);
   
   napms(ROUND_END_DELAY);
 }
@@ -429,9 +429,9 @@ void draw_game_end(WINDOW* window, struct game_info player_info){
   refresh();
 
   if(player_info.lives==0)
-    draw_background(window, "sconfitta", NULL);
+    draw_background(window, "defeat", NULL);
   else
-    draw_background(window, "vittoria", NULL);
+    draw_background(window, "victory", NULL);
 
   mvwprintw(window,27, 56, "TOTAL SCORE: %d", player_info.score);
   wrefresh(window);

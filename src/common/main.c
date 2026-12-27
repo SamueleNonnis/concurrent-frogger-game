@@ -19,7 +19,7 @@ int main(){
     WINDOW *game_box=subwin(info_win, MAXY-4, MAXX, 4, 0);          /* game area */
     if (info_win == NULL || game_box == NULL) {
         endwin();
-        perror("ERRORE CREAZIONE FINESTRE");
+        perror("newwin");
         exit(1);
     }
 
@@ -28,7 +28,7 @@ int main(){
         init_player_info(&player_info);
         
         restore_windows(info_win, game_box);
-        draw_background(game_box, "benvenuto", NULL);
+        draw_background(game_box, "welcome", NULL);
         
         /* Drop keys pressed during the end of game screen. Cannot fail after initscr. */
         (void)flushinp();

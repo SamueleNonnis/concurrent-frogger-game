@@ -85,7 +85,7 @@ static void exit_on_pthread_error(int error, const char *message) {
  * @param mutex The mutex
  */
 void lock_mutex(pthread_mutex_t *mutex) {
-  exit_on_pthread_error(pthread_mutex_lock(mutex), "ERRORE pthread_mutex_lock");
+  exit_on_pthread_error(pthread_mutex_lock(mutex), "pthread_mutex_lock");
 }
 
 
@@ -96,7 +96,7 @@ void lock_mutex(pthread_mutex_t *mutex) {
  * @param mutex The mutex
  */
 void unlock_mutex(pthread_mutex_t *mutex) {
-  exit_on_pthread_error(pthread_mutex_unlock(mutex), "ERRORE pthread_mutex_unlock");
+  exit_on_pthread_error(pthread_mutex_unlock(mutex), "pthread_mutex_unlock");
 }
 
 
@@ -131,30 +131,30 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
 
         /* frog */
         case 0:
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_frog, NULL), "ERRORE THREAD 'rana'");
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_frog, NULL), "pthread_create frog");
           break;
 
         /* crocodiles */
         case 1: case 2: case 3: case 4:
         case 5: case 6: case 7: case 8:
           crocodiles[i-1]=(struct crocodile_args){ i, even_direction };
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_crocodile, &crocodiles[i-1]), "ERRORE THREAD 'coccodrillo'");
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_crocodile, &crocodiles[i-1]), "pthread_create crocodile");
           break;
 
         /* plants */
         case 9: case 10: case 11:
           plant_indexes[i-9]=i;
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_plant, (void*)&plant_indexes[i-9]), "ERRORE THREAD 'pianta'");
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_plant, (void*)&plant_indexes[i-9]), "pthread_create plant");
           break;
 
         /* timer */
         case 12:
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_timer, NULL), "ERRORE THREAD 'timerManche'");
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_timer, NULL), "pthread_create timer");
           break;
           
         /* control */
         case 13:
-            exit_on_pthread_error(pthread_create(&threads[i], NULL, run_control, &control), "ERRORE THREAD 'mancheControl'");
+            exit_on_pthread_error(pthread_create(&threads[i], NULL, run_control, &control), "pthread_create control");
           break;
       }
     }
@@ -167,14 +167,14 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
 
     /* Cancellation is deferred: wait for the threads before destroying what they use. */
     for (int i = 0; i < THREAD_COUNT-1; i++) {
-      report_pthread_error(pthread_join(threads[i], NULL), "ERRORE pthread_join");
+      report_pthread_error(pthread_join(threads[i], NULL), "pthread_join");
     }
 
     /* Projectiles last, when no thread can create them. Cancel first: one could wait forever on a full buffer. */
     for (int i = 0; i < PROJECTILE_COUNT; i++) {
       if (projectile_joinable[i]) {
         (void)pthread_cancel(projectile_threads[i]);  /* not joined yet: cannot fail */
-        report_pthread_error(pthread_join(projectile_threads[i], NULL), "ERRORE pthread_join proiettile");
+        report_pthread_error(pthread_join(projectile_threads[i], NULL), "pthread_join projectile");
         projectile_joinable[i]=false;
       }
     }
@@ -182,13 +182,13 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
     /* No thread of the round is left: SIGWINCH comes back to this thread. */
     mask_sigwinch(SIG_UNBLOCK);
 
-    report_pthread_error(pthread_mutex_destroy(&mutex), "ERRORE pthread_mutex_destroy");
-    report_pthread_error(pthread_mutex_destroy(&frog_mutex), "ERRORE pthread_mutex_destroy");
-    report_pthread_error(pthread_mutex_destroy(&pause_mutex), "ERRORE pthread_mutex_destroy");
+    report_pthread_error(pthread_mutex_destroy(&mutex), "pthread_mutex_destroy");
+    report_pthread_error(pthread_mutex_destroy(&frog_mutex), "pthread_mutex_destroy");
+    report_pthread_error(pthread_mutex_destroy(&pause_mutex), "pthread_mutex_destroy");
     if (sem_destroy(&empty) < 0)
-      perror("ERRORE sem_destroy");
+      perror("sem_destroy");
     if (sem_destroy(&full) < 0)
-      perror("ERRORE sem_destroy");
+      perror("sem_destroy");
 
     break;
   }
@@ -201,9 +201,9 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
  */
 void init_thread_data(){
 
-  exit_on_pthread_error(pthread_mutex_init(&mutex, NULL), "ERRORE pthread_mutex_init");
-  exit_on_pthread_error(pthread_mutex_init(&frog_mutex, NULL), "ERRORE pthread_mutex_init");
-  exit_on_pthread_error(pthread_mutex_init(&pause_mutex, NULL), "ERRORE pthread_mutex_init");
+  exit_on_pthread_error(pthread_mutex_init(&mutex, NULL), "pthread_mutex_init");
+  exit_on_pthread_error(pthread_mutex_init(&frog_mutex, NULL), "pthread_mutex_init");
+  exit_on_pthread_error(pthread_mutex_init(&pause_mutex, NULL), "pthread_mutex_init");
   pause_flag = false;
 
   /* no projectile to join yet */
@@ -216,7 +216,7 @@ void init_thread_data(){
   time_left=ONE_SECOND*ROUND_SECONDS;
   
   if (sem_init(&empty, 0, BUFFER_SIZE) < 0 || sem_init(&full, 0, 0) < 0) {
-    perror("ERRORE sem_init");
+    perror("sem_init");
     exit(1);
   }
 
@@ -240,7 +240,7 @@ static void wait_semaphore(sem_t *semaphore) {
   /* Interrupted by a signal: wait again. */
   while (sem_wait(semaphore) < 0) {
     if (errno != EINTR) {
-      perror("ERRORE sem_wait");
+      perror("sem_wait");
       exit(1);
     }
   }
@@ -256,7 +256,7 @@ static void wait_semaphore(sem_t *semaphore) {
 static void post_semaphore(sem_t *semaphore) {
 
   if (sem_post(semaphore) < 0) {
-    perror("ERRORE sem_post");
+    perror("sem_post");
     exit(1);
   }
 }
