@@ -15,6 +15,7 @@ WARNINGS = -Wall -Wextra -Wpedantic
 LDLIBS = -lncurses
 BUILD = build
 
+COMMON_OBJ = $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/common/*.c))
 PROCESSES_OBJ = $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/processes/*.c))
 THREADS_OBJ = $(patsubst src/%.c,$(BUILD)/%.o,$(wildcard src/threads/*.c))
 
@@ -24,10 +25,10 @@ all: processes threads
 processes: $(BUILD)/frogger-processes
 threads: $(BUILD)/frogger-threads
 
-$(BUILD)/frogger-processes: $(PROCESSES_OBJ)
+$(BUILD)/frogger-processes: $(COMMON_OBJ) $(PROCESSES_OBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-$(BUILD)/frogger-threads: $(THREADS_OBJ)
+$(BUILD)/frogger-threads: $(COMMON_OBJ) $(THREADS_OBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -lpthread -o $@
 
 # -MMD writes the header dependencies of each object next to it.
@@ -35,7 +36,7 @@ $(BUILD)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
 
--include $(PROCESSES_OBJ:.o=.d) $(THREADS_OBJ:.o=.d)
+-include $(COMMON_OBJ:.o=.d) $(PROCESSES_OBJ:.o=.d) $(THREADS_OBJ:.o=.d)
 
 # Each sanitizer is a full build in its own directory. -O1 keeps the stack traces readable.
 SANITIZER_CFLAGS = -O1 -g -fno-omit-frame-pointer
