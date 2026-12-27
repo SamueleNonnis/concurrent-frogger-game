@@ -22,60 +22,60 @@
 #define MAXX 132                    /* columns of the screen */
 #define Y_PLAYGROUND 38             /* rows of the game area */
 #define X_PLAYGROUND 131            /* columns of the game area */
-#define ALTEZZA_OGGETTO 3           /* rows of a frog or crocodile sprite */
-#define LUNGHEZZA_RANA 5            /* columns of the frog sprite */
-#define LUNGHEZZA_COCCODRILLO 15    /* columns of a crocodile sprite */
-#define LUNGHEZZA_VITA 2            /* columns of the sprite of a life */
-#define MARRONE_CUSTOM_COLOR 10     /* number of the custom color */
+#define SPRITE_HEIGHT 3             /* rows of a frog or crocodile sprite */
+#define FROG_WIDTH 5                /* columns of the frog sprite */
+#define CROCODILE_WIDTH 15          /* columns of a crocodile sprite */
+#define LIFE_WIDTH 2                /* columns of the sprite of a life */
+#define CUSTOM_BROWN 10             /* number of the custom color */
 
 
 /* --- Movement --- */
-#define PASSOY 3                    /* vertical step */
-#define PASSOX 5                    /* horizontal step */
-#define PASSO_PROIETTILE_Y 1        /* vertical step of a projectile */
-#define VERSO_DESTRA 1
-#define VERSO_SINISTRA 2
+#define STEP_Y 3                    /* vertical step */
+#define STEP_X 5                    /* horizontal step */
+#define PROJECTILE_STEP_Y 1         /* vertical step of a projectile */
+#define DIRECTION_RIGHT 1
+#define DIRECTION_LEFT 2
 
 
 /* --- Positions --- */
-#define COORDINATA_TANE_Y 2         /* row of all the dens */
-#define PRIMA_TANA_X1 11            /* the two columns of the frog inside each den */
-#define PRIMA_TANA_X2 16
-#define SECONDA_TANA_X1 36
-#define SECONDA_TANA_X2 41
-#define TERZA_TANA_X1 61
-#define TERZA_TANA_X2 66
-#define QUARTA_TANA_X1 86
-#define QUARTA_TANA_X2 91
-#define QUINTA_TANA_X1 111
-#define QUINTA_TANA_X2 116
-#define START_X_RANA 61             /* starting column of the frog */
-#define START_Y_RANA 35             /* starting row of the frog */
-#define COCCODRILLO_START_SX 116    /* starting column of a crocodile going left */
-#define COCCODRILLO_START_DX 1      /* starting column of a crocodile going right */
-#define Y_PRIMOFLUSSO 32            /* row of lane 1, the closest to the start */
-#define Y_OTTAVOFLUSSO 11           /* row of lane 8, the closest to the dens */
-#define BORDO_SINISTRO 0
+#define DEN_Y 2                     /* row of all the dens */
+#define DEN_1_X1 11                 /* the two columns of the frog inside each den */
+#define DEN_1_X2 16
+#define DEN_2_X1 36
+#define DEN_2_X2 41
+#define DEN_3_X1 61
+#define DEN_3_X2 66
+#define DEN_4_X1 86
+#define DEN_4_X2 91
+#define DEN_5_X1 111
+#define DEN_5_X2 116
+#define FROG_START_X 61                 /* starting column of the frog */
+#define FROG_START_Y 35                 /* starting row of the frog */
+#define CROCODILE_START_GOING_LEFT 116  /* starting column of a crocodile going left */
+#define CROCODILE_START_GOING_RIGHT 1   /* starting column of a crocodile going right */
+#define FIRST_LANE_Y 32                 /* row of lane 1, the closest to the start */
+#define LAST_LANE_Y 11                  /* row of lane 8, the closest to the dens */
+#define LEFT_BORDER 0
 
 
 /* --- Keys --- */
-#define SU 65                       /* arrows: last byte of the escape sequence, from ESC [ A to ESC [ D */
-#define GIU 66
-#define SINISTRA 68
-#define DESTRA 67
-#define SPAZIO 32                   /* space bar */
-#define QUIT 113                    /* 'q' */
+#define ARROW_UP 65                     /* arrows: last byte of the escape sequence, from ESC [ A to ESC [ D */
+#define ARROW_DOWN 66
+#define ARROW_LEFT 68
+#define ARROW_RIGHT 67
+#define SPACE 32                        /* space bar */
+#define QUIT 113                        /* 'q' */
 
 
 /* --- Logic --- */
-#define NUMERO_ENTITA 16            /* entities on the map: frog, 4 projectiles, 3 plants, 8 crocodiles */
-#define PRIMO_FLUSSO 1
-#define OTTAVO_FLUSSO 8
-#define BUONO 1                     /* type of a good crocodile */
-#define NEMICO 2                    /* type of an enemy crocodile */
-#define INIT_VAL -100               /* a signal or a position not set yet */
-#define HIDE -1                     /* coordinate of a hidden projectile or plant */
-#define PROBABILITA_NEMICI 20       /* chance that a crocodile is an enemy, percent */
+#define ENTITY_COUNT 16                 /* entities on the map: frog, 4 projectiles, 3 plants, 8 crocodiles */
+#define FIRST_LANE 1
+#define LAST_LANE 8
+#define GOOD 1                          /* type of a good crocodile */
+#define ENEMY 2                         /* type of an enemy crocodile */
+#define INIT_VAL -100                   /* a signal or a position not set yet */
+#define HIDE -1                         /* coordinate of a hidden projectile or plant */
+#define ENEMY_PROBABILITY 20            /* chance that a crocodile is an enemy, percent */
 
 /* How a round ends. From 1 to 5 it is the den the frog has reached. */
 #define ROUND_RUNNING -1
@@ -84,105 +84,105 @@
 
 
 /* --- Waits, in milliseconds --- */
-#define TIMEOUT_IMMERSIONE 100      /* one blink of a diving crocodile */
+#define DIVE_DELAY 100                  /* one blink of a diving crocodile */
 
-#define MAX_VELOCITA_1 600          /* between two moves in lanes 1 and 8: width of the random range */
-#define MIN_VELOCITA_1 450          /* between two moves in lanes 1 and 8: shortest wait */
+#define CROCODILE_DELAY_RANGE_1 600     /* between two moves in lanes 1 and 8: width of the random range */
+#define CROCODILE_DELAY_MIN_1 450       /* between two moves in lanes 1 and 8: shortest wait */
 
-#define MAX_VELOCITA_2 550          /* between two moves in lanes 2 and 7: width of the random range */
-#define MIN_VELOCITA_2 350          /* between two moves in lanes 2 and 7: shortest wait */
+#define CROCODILE_DELAY_RANGE_2 550     /* between two moves in lanes 2 and 7: width of the random range */
+#define CROCODILE_DELAY_MIN_2 350       /* between two moves in lanes 2 and 7: shortest wait */
 
-#define MAX_VELOCITA_3 450          /* between two moves in lanes 3 and 6: width of the random range */
-#define MIN_VELOCITA_3 250          /* between two moves in lanes 3 and 6: shortest wait */
+#define CROCODILE_DELAY_RANGE_3 450     /* between two moves in lanes 3 and 6: width of the random range */
+#define CROCODILE_DELAY_MIN_3 250       /* between two moves in lanes 3 and 6: shortest wait */
 
-#define MAX_VELOCITA_4 350          /* between two moves in lanes 4 and 5: width of the random range */
-#define MIN_VELOCITA_4 150          /* between two moves in lanes 4 and 5: shortest wait */
+#define CROCODILE_DELAY_RANGE_4 350     /* between two moves in lanes 4 and 5: width of the random range */
+#define CROCODILE_DELAY_MIN_4 150       /* between two moves in lanes 4 and 5: shortest wait */
 
-#define TIMEOUT_PROIETTILE 100      /* between two moves of a projectile */
-#define MAX_INTERVALLO_P 3501       /* before a plant fires: width of the random range */
-#define MIN_INTERVALLO_P 500        /* before a plant fires: shortest wait */
+#define PROJECTILE_DELAY 100            /* between two moves of a projectile */
+#define PLANT_SHOT_DELAY_RANGE 3501     /* before a plant fires: width of the random range */
+#define PLANT_SHOT_DELAY_MIN 500        /* before a plant fires: shortest wait */
 
-#define PRINT_TIME_PIANTA 300       /* between two updates of a plant */
-#define MAX_INTERVALLO_PIANTA 1001  /* before a killed plant is back: width of the random range */
-#define MIN_INTERVALLO_PIANTA 200   /* before a killed plant is back: shortest wait */
+#define PLANT_UPDATE_DELAY 300          /* between two updates of a plant */
+#define PLANT_RESPAWN_DELAY_RANGE 1001  /* before a killed plant is back: width of the random range */
+#define PLANT_RESPAWN_DELAY_MIN 200     /* before a killed plant is back: shortest wait */
 
-#define INTERVALLO_FINE_MANCHE 700  /* end of round screen */
-#define INTERVALLO_FINE_GIOCO 3000  /* end of game screen */
+#define ROUND_END_DELAY 700             /* end of round screen */
+#define GAME_END_DELAY 3000             /* end of game screen */
 
 
 /* --- Player --- */
-#define ISTANTE 1000                /* one second, in milliseconds */
-#define NUMERO_VITE 5               /* lives at the start */
-#define NUMERO_TANE 5               /* dens to reach */
-#define TEMPO_MANCHE 50             /* length of a round, in seconds */
-#define PUNTEGGIO_INIZIALE 0        /* score at the start */
+#define ONE_SECOND 1000                 /* one second, in milliseconds */
+#define INITIAL_LIVES 5                 /* lives at the start */
+#define DEN_COUNT 5                     /* dens to reach */
+#define ROUND_SECONDS 50                /* length of a round, in seconds */
+#define INITIAL_SCORE 0                 /* score at the start */
 
 
 /* --- Entity ids --- */
-#define ID_RANA -1
-#define ID_BUONO_DX 1
-#define ID_BUONO_SX 2
-#define ID_NEMICO_DX 3
-#define ID_NEMICO_SX 4
-#define ID_PIANTA_1 11
-#define ID_PIANTA_2 12
-#define ID_PIANTA_3 13
-#define ID_PROIETTILE_RANA -21
-#define ID_PROIETTILE_PIANTA_1 21
-#define ID_PROIETTILE_PIANTA_2 22
-#define ID_PROIETTILE_PIANTA_3 23
-#define ID_SPAZIO_VUOTO 100
-#define ANNEGA_RANA 200             /* a crocodile under water: the frog on it drowns */
+#define ID_FROG -1
+#define ID_GOOD_RIGHT 1
+#define ID_GOOD_LEFT 2
+#define ID_ENEMY_RIGHT 3
+#define ID_ENEMY_LEFT 4
+#define ID_PLANT_1 11
+#define ID_PLANT_2 12
+#define ID_PLANT_3 13
+#define ID_FROG_PROJECTILE -21
+#define ID_PLANT_PROJECTILE_1 21
+#define ID_PLANT_PROJECTILE_2 22
+#define ID_PLANT_PROJECTILE_3 23
+#define ID_BLANK 100
+#define DROWN_FROG 200              /* a crocodile under water: the frog on it drowns */
 
 
 /* --- Data structures --- */
 /* An entity on the map: frog, crocodile, plant or projectile. */
-struct posizione {
-    int idOggetto;	        /* one of the ID_ constants */
+struct entity {
+    int id;                 /* one of the ID_ constants */
     int x;
     int y;
-    int direzione;          /* VERSO_DESTRA or VERSO_SINISTRA */
-    int tipo;               /* BUONO or NEMICO, crocodiles only */
-    int x_immersione;       /* column where an enemy crocodile dives, random */
+    int direction;          /* DIRECTION_RIGHT or DIRECTION_LEFT */
+    int type;               /* GOOD or ENEMY, crocodiles only */
+    int dive_x;             /* column where an enemy crocodile dives, random */
 };
  
 
 /* Why the round ended. */
-struct segnaliManche {
-    bool tempoScaduto;  
-    bool ranaMorta;
-    bool tanaChiusa;
-    int idTanaChiusa;
+struct round_end {
+    bool time_over;  
+    bool frog_dead;
+    bool den_reached;
+    int den_id;
 };
 
 
 /* The state of the player. */
-struct gameInfo {
-    int vite;
-    int taneRimaste;
-    int tempoResiduo;       /* milliseconds left in the round */
-    int punteggio;
+struct game_info {
+    int lives;
+    int dens_left;
+    int time_left;          /* milliseconds left in the round */
+    int score;
 
-    int schemaTane[5];      /* 1 for a den already reached */
+    int closed_dens[5];     /* 1 for a den already reached */
 
-    struct segnaliManche segnaliManche; /* why the last round ended */
+    struct round_end round_end; /* why the last round ended */
 };
 
 
-/* The collision signals. mancheControl writes them, the entities get a copy. */
-struct segnali {
-    int idCoccodrilloTrasportoRana;	    /* lane of the crocodile carrying the frog, -1 for none */
-    int x_ranaSalita;                   /* column of the frog while it is carried */
-    bool disattivaProiettileRana;       /* the frog's projectile has hit something */
-    bool ranaAnnegata;                  /* the frog is dead, for any reason */
+/* The collision signals. run_control writes them, the entities get a copy. */
+struct collision_signals {
+    int carrier_lane;                   /* lane of the crocodile carrying the frog, -1 for none */
+    int carried_frog_x;                 /* column of the frog while it is carried */
+    bool stop_frog_projectile;          /* the frog's projectile has hit something */
+    bool frog_dead;                     /* the frog is dead, for any reason */
 
-    int nemicoColpito;                  /* lane of the enemy crocodile hit by the frog */
-    int idPiantaUccisa;                 /* plant hit by the frog */
+    int hit_enemy_lane;                 /* lane of the enemy crocodile hit by the frog */
+    int killed_plant_id;                /* plant hit by the frog */
 
-    int idProiettilePiantaColliso;      /* plant projectile that has hit something */
+    int collided_projectile_id;         /* plant projectile that has hit something */
 
-    int idTanaChiusa;                   /* den the frog is in, -1 for none */
-    bool flagPuntiProgresso[15];        /* points already given: 0 to 7 for the lanes, 8 to 10 for the time */
+    int den_id;                         /* den the frog is in, -1 for none */
+    bool progress_awarded[15];          /* points already given: 0 to 7 for the lanes, 8 to 10 for the time */
 };
 
 
@@ -194,72 +194,72 @@ struct notice {
 
 
 /* --- Sprites --- */
-extern char benvenuto[Y_PLAYGROUND][X_PLAYGROUND];
-extern char gameOver[Y_PLAYGROUND][X_PLAYGROUND];
-extern char partitaVinta[Y_PLAYGROUND][X_PLAYGROUND];
-extern char ranaMorta[Y_PLAYGROUND][X_PLAYGROUND];
-extern char tempoScaduto[Y_PLAYGROUND][X_PLAYGROUND];
-extern char tanaChiusa[Y_PLAYGROUND][X_PLAYGROUND];
-extern char vita[LUNGHEZZA_VITA + 1];
+extern char welcome_screen[Y_PLAYGROUND][X_PLAYGROUND];
+extern char defeat_screen[Y_PLAYGROUND][X_PLAYGROUND];
+extern char victory_screen[Y_PLAYGROUND][X_PLAYGROUND];
+extern char frog_dead_screen[Y_PLAYGROUND][X_PLAYGROUND];
+extern char time_over_screen[Y_PLAYGROUND][X_PLAYGROUND];
+extern char den_reached_screen[Y_PLAYGROUND][X_PLAYGROUND];
+extern char life_sprite[LIFE_WIDTH + 1];
 
 
 /* ----- Functions ----- */
 
 /* --- Drawing --- */
-void graficaFinePartita(WINDOW* finestra, struct gameInfo playerInfo);
-void graficaFineManche(WINDOW* infoWin, WINDOW* gameBox, struct gameInfo playerInfo);
-void aggiornaGrafica(WINDOW* infoWin, WINDOW* gameBox, struct posizione posizioni_entita[NUMERO_ENTITA], struct gameInfo playerInfo, const struct notice *notice);
-void ripristinaFinestre(WINDOW* infoWin, WINDOW* gameBox);
-void stampaSprite(WINDOW* finestra, struct posizione entita);
-void stampaSfondo(WINDOW* finestra, char *sfondo, int schemaTane[5]);
-void stampaInfo(WINDOW* finestra, struct gameInfo playerInfo, const struct notice *notice);
-void gameColors();
+void draw_game_end(WINDOW* window, struct game_info player_info);
+void draw_round_end(WINDOW* info_win, WINDOW* game_box, struct game_info player_info);
+void draw_frame(WINDOW* info_win, WINDOW* game_box, struct entity entities[ENTITY_COUNT], struct game_info player_info, const struct notice *notice);
+void restore_windows(WINDOW* info_win, WINDOW* game_box);
+void draw_sprite(WINDOW* window, struct entity entity);
+void draw_background(WINDOW* window, char *background, int closed_dens[5]);
+void draw_info(WINDOW* window, struct game_info player_info, const struct notice *notice);
+void init_colors();
 
 
 /* --- Movement --- */
-void muoviSopra(struct posizione *posizioneOggetto);
-void muoviSotto(struct posizione *posizioneOggetto);
-void muoviDestra(struct posizione *posizioneOggetto);
-void muoviSinistra(struct posizione *posizioneOggetto);
-void muoviRana(struct posizione *posizioneOggetto, int tastoPremuto);
-void muoviCoccodrillo(struct posizione *coccodrillo);
+void move_up(struct entity *entity);
+void move_down(struct entity *entity);
+void move_right(struct entity *entity);
+void move_left(struct entity *entity);
+void move_frog(struct entity *entity, int key);
+void move_crocodile(struct entity *crocodile);
 
 
 /* --- Entities --- */
-void initRana(struct posizione *rana);
-void initProiettile(struct posizione *proiettile, struct posizione pos_oggettoPartenza);
-void initPianta(struct posizione *pianta, int id);
-void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari);
-void initTimeoutCoccodrillo(int *timeout, int flusso);
-void setTipoCoccodrillo(struct posizione *coccodrillo);
-void convert_crocodile(struct posizione *coccodrillo, int *idCoccodrillo);
-bool immersioneCoccodrillo(int timeout, int *i, struct posizione *pos_coccodrillo, int *idCoccodrillo);
+void init_frog(struct entity *frog);
+void init_projectile(struct entity *projectile, struct entity shooter);
+void init_plant(struct entity *plant, int id);
+void init_crocodile(struct entity *crocodile, int lane, int even_direction);
+void init_crocodile_delay(int *delay, int lane);
+void set_crocodile_type(struct entity *crocodile);
+void convert_crocodile(struct entity *crocodile, int *crocodile_id);
+bool dive_crocodile(int delay, int *i, struct entity *crocodile, int *crocodile_id);
 
 
 /* --- Collisions --- */
-bool isSopraCoccodrillo(struct posizione coccodrillo, struct posizione rana);
-int rilevaTana(struct posizione rana);
+bool is_on_crocodile(struct entity crocodile, struct entity frog);
+int find_den(struct entity frog);
 
 
 /* --- Round --- */
-void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]);
-void initSegnaliCollisioni(struct segnali *segnaliCollisioni);
-void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni_entita[NUMERO_ENTITA]);
-void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo);
-int controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollisioni);
-void set_round_outcome(struct segnaliManche *segnaliManche, int outcome);
+void init_entities(struct entity entities[ENTITY_COUNT]);
+void init_collision_signals(struct collision_signals *signals);
+void update_entities(struct entity moved, struct entity entities[ENTITY_COUNT]);
+void handle_collisions(struct entity entities[ENTITY_COUNT], struct collision_signals *signals, struct game_info *player_info);
+int check_round_end(struct game_info player_info, struct collision_signals signals);
+void set_round_outcome(struct round_end *round_end, int outcome);
 
 
 /* --- Game --- */
-void installaGestoreSegnali();
-void initPlayerInfo(struct gameInfo *playerInfo);
-void initSegnaliManche(struct segnaliManche *segnaliManche);
-bool checkFinePartita(struct gameInfo playerInfo);
-void calcolaViteETane(struct gameInfo *playerInfo);
+void install_signal_handler();
+void init_player_info(struct game_info *player_info);
+void init_round_end(struct round_end *round_end);
+bool is_game_over(struct game_info player_info);
+void update_lives_and_dens(struct game_info *player_info);
 
 
 /* --- Written by each version --- */
-void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox);
+void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box);
 void stop_entities(void);
 
 #endif

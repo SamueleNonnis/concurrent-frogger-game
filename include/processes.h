@@ -6,27 +6,27 @@
 #include <fcntl.h>
 #include <sys/prctl.h>
 
-#define NUMERO_PROCESSI 14          /* children started by run_round: frog, 8 crocodiles, 3 plants, timer, control */
+#define PROCESS_COUNT 14            /* children started by run_round: frog, 8 crocodiles, 3 plants, timer, control */
 
 
 /* ----- Functions ----- */
 
 /* --- Entity processes --- */
-void rana(int w_fd_coordinate, int r_fd_segnali, int r_fd_trasporto, WINDOW *tastiera);
-void coccodrillo(int w_fd_coordinate, int w_fd_trasporto, int r_fd_segnali, int flusso, int direzioneFlussiPari);
-void pianta(int w_fd_coordinate, int r_fd_segnali, int idPianta);
-void proiettile(int w_fd_coordinate, int r_fd_segnali, struct posizione pos_oggettoPartenza, int intervalloProiettile);
-void timerManche(int w_fd_timerManche);
-void mancheControl(int w_fd_segnali, int r_fd_coordinate, int r_fd_timerManche, struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox);
+void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *keyboard);
+void run_crocodile(int w_fd_entities, int w_fd_carried, int r_fd_signals, int lane, int even_direction);
+void run_plant(int w_fd_entities, int r_fd_signals, int plant_id);
+void run_projectile(int w_fd_entities, int r_fd_signals, struct entity shooter, int shot_delay);
+void run_timer(int w_fd_timer);
+void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct game_info *player_info, WINDOW *info_win, WINDOW *game_box);
 
 
 /* --- Round --- */
-void salvaDatiFineManche(struct gameInfo *playerInfo, int statusFineManche);
-void caricaDatiFineManche(struct gameInfo *playerInfo);
+void save_round_data(struct game_info *player_info, int outcome);
+void load_round_data(struct game_info *player_info);
 
 
 /* --- Pipes --- */
-bool leggiDaPipe(int fd, void *buffer, size_t byte);
-void scriviSuPipe(int fd, const void *buffer, size_t byte);
+bool read_pipe(int fd, void *buffer, size_t size);
+void write_pipe(int fd, const void *buffer, size_t size);
 
 #endif

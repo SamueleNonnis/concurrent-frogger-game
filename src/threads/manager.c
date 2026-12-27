@@ -1,22 +1,22 @@
 #include "threads.h"
 
 /* Described in threads.h. */
-struct posizione buffer_coordinate[BUFFER_SIZE];
+struct entity entity_buffer[BUFFER_SIZE];
 int count;
 int in;
 int out;
 pthread_mutex_t mutex;
-pthread_mutex_t mutex_rana;
+pthread_mutex_t frog_mutex;
 pthread_mutex_t pause_mutex;
 sem_t empty;
 sem_t full;
 atomic_bool pause_flag;
-atomic_bool proiettileAttivo[NUMERO_PROIETTILI];
-struct posizione posizioneSparo[NUMERO_PROIETTILI];
-pthread_t threadProiettile[NUMERO_PROIETTILI];
-bool proiettileCreato[NUMERO_PROIETTILI];
-atomic_bool termineManche;
-struct posizione pos_rana;
+atomic_bool projectile_active[PROJECTILE_COUNT];
+struct entity shooters[PROJECTILE_COUNT];
+pthread_t projectile_threads[PROJECTILE_COUNT];
+bool projectile_joinable[PROJECTILE_COUNT];
+atomic_bool round_over;
+struct entity frog;
 struct published_signals published;
 atomic_int time_left;
 
@@ -32,16 +32,16 @@ void stop_entities(void) {
 /**
  * @brief Blocks or unblocks SIGWINCH in the calling thread
  * 
- * @param come SIG_BLOCK or SIG_UNBLOCK
+ * @param how SIG_BLOCK or SIG_UNBLOCK
  */
-void mascheraSigwinch(int come) {
+void mask_sigwinch(int how) {
 
-  sigset_t insieme;
+  sigset_t set;
 
   /* Valid set and how: these calls cannot fail. */
-  (void)sigemptyset(&insieme);
-  (void)sigaddset(&insieme, SIGWINCH);
-  (void)pthread_sigmask(come, &insieme, NULL);
+  (void)sigemptyset(&set);
+  (void)sigaddset(&set, SIGWINCH);
+  (void)pthread_sigmask(how, &set, NULL);
 }
 
 
@@ -49,15 +49,15 @@ void mascheraSigwinch(int come) {
 /**
  * @brief Prints the error returned by a pthread function, if any
  * 
- * @param esito The value returned, 0 for no error
- * @param messaggio Prefix of the message
+ * @param error The value returned, 0 for no error
+ * @param message Prefix of the message
  */
-static void segnalaErrorePthread(int esito, const char *messaggio) {
+static void report_pthread_error(int error, const char *message) {
 
   /* pthread functions return the error code instead of setting errno. */
-  if (esito != 0) {
-    errno = esito;
-    perror(messaggio);
+  if (error != 0) {
+    errno = error;
+    perror(message);
   }
 }
 
@@ -66,13 +66,13 @@ static void segnalaErrorePthread(int esito, const char *messaggio) {
 /**
  * @brief Prints the error returned by a pthread function, if any, and ends the program
  * 
- * @param esito The value returned, 0 for no error
- * @param messaggio Prefix of the message
+ * @param error The value returned, 0 for no error
+ * @param message Prefix of the message
  */
-static void terminaSeErrorePthread(int esito, const char *messaggio) {
+static void exit_on_pthread_error(int error, const char *message) {
 
-  if (esito != 0) {
-    segnalaErrorePthread(esito, messaggio);
+  if (error != 0) {
+    report_pthread_error(error, message);
     exit(1);
   }
 }
@@ -84,8 +84,8 @@ static void terminaSeErrorePthread(int esito, const char *messaggio) {
  * 
  * @param mutex The mutex
  */
-void bloccaMutex(pthread_mutex_t *mutex) {
-  terminaSeErrorePthread(pthread_mutex_lock(mutex), "ERRORE pthread_mutex_lock");
+void lock_mutex(pthread_mutex_t *mutex) {
+  exit_on_pthread_error(pthread_mutex_lock(mutex), "ERRORE pthread_mutex_lock");
 }
 
 
@@ -95,8 +95,8 @@ void bloccaMutex(pthread_mutex_t *mutex) {
  * 
  * @param mutex The mutex
  */
-void sbloccaMutex(pthread_mutex_t *mutex) {
-  terminaSeErrorePthread(pthread_mutex_unlock(mutex), "ERRORE pthread_mutex_unlock");
+void unlock_mutex(pthread_mutex_t *mutex) {
+  exit_on_pthread_error(pthread_mutex_unlock(mutex), "ERRORE pthread_mutex_unlock");
 }
 
 
@@ -104,87 +104,87 @@ void sbloccaMutex(pthread_mutex_t *mutex) {
 /**
  * @brief Plays a round: creates the threads, waits for the control thread and stops the others
  * 
- * @param playerInfo State of the player
- * @param infoWin The info bar
- * @param gameBox The game area
+ * @param player_info State of the player
+ * @param info_win The info bar
+ * @param game_box The game area
  */
-void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
+void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box) {
 
-  pthread_t threads[NUMERO_THREADS];
-  int idPianta[3];
+  pthread_t threads[THREAD_COUNT];
+  int plant_indexes[3];
   struct crocodile_args crocodiles[8];
-  struct control_args control = { playerInfo, infoWin, gameBox };
+  struct control_args control = { player_info, info_win, game_box };
   
-  /* SIGWINCH only for mancheControl, the thread inside ncurses: the threads below inherit it blocked. */
-  mascheraSigwinch(SIG_BLOCK);
+  /* SIGWINCH only for run_control, the thread inside ncurses: the threads below inherit it blocked. */
+  mask_sigwinch(SIG_BLOCK);
 
   srand(time(NULL));
-  int direzioneFlussiPari=(rand()%2)+1;                   /* VERSO_DESTRA is 1, VERSO_SINISTRA is 2 */
+  int even_direction=(rand()%2)+1;                        /* DIRECTION_RIGHT is 1, DIRECTION_LEFT is 2 */
 
-  initDatiThread();
+  init_thread_data();
 
   while (1) {
     
-    for (int i = 0; i < NUMERO_THREADS; i++) {
+    for (int i = 0; i < THREAD_COUNT; i++) {
 
       switch (i) {
 
         /* frog */
         case 0:
-          terminaSeErrorePthread(pthread_create(&threads[i], NULL, rana, NULL), "ERRORE THREAD 'rana'");
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_frog, NULL), "ERRORE THREAD 'rana'");
           break;
 
         /* crocodiles */
         case 1: case 2: case 3: case 4:
         case 5: case 6: case 7: case 8:
-          crocodiles[i-1]=(struct crocodile_args){ i, direzioneFlussiPari };
-          terminaSeErrorePthread(pthread_create(&threads[i], NULL, coccodrillo, &crocodiles[i-1]), "ERRORE THREAD 'coccodrillo'");
+          crocodiles[i-1]=(struct crocodile_args){ i, even_direction };
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_crocodile, &crocodiles[i-1]), "ERRORE THREAD 'coccodrillo'");
           break;
 
         /* plants */
         case 9: case 10: case 11:
-          idPianta[i-9]=i;
-          terminaSeErrorePthread(pthread_create(&threads[i], NULL, pianta, (void*)&idPianta[i-9]), "ERRORE THREAD 'pianta'");
+          plant_indexes[i-9]=i;
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_plant, (void*)&plant_indexes[i-9]), "ERRORE THREAD 'pianta'");
           break;
 
         /* timer */
         case 12:
-          terminaSeErrorePthread(pthread_create(&threads[i], NULL, timerManche, NULL), "ERRORE THREAD 'timerManche'");
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_timer, NULL), "ERRORE THREAD 'timerManche'");
           break;
           
         /* control */
         case 13:
-            terminaSeErrorePthread(pthread_create(&threads[i], NULL, mancheControl, &control), "ERRORE THREAD 'mancheControl'");
+            exit_on_pthread_error(pthread_create(&threads[i], NULL, run_control, &control), "ERRORE THREAD 'mancheControl'");
           break;
       }
     }
 
     /* Joinable threads, not joined yet: join and cancel cannot fail. */
-    (void)pthread_join(threads[NUMERO_THREADS-1], NULL);  /* the round lasts as long as the control thread */
-    for (int i = 0; i < NUMERO_THREADS-1; i++) {
+    (void)pthread_join(threads[THREAD_COUNT-1], NULL);  /* the round lasts as long as the control thread */
+    for (int i = 0; i < THREAD_COUNT-1; i++) {
       (void)pthread_cancel(threads[i]);
     }
 
     /* Cancellation is deferred: wait for the threads before destroying what they use. */
-    for (int i = 0; i < NUMERO_THREADS-1; i++) {
-      segnalaErrorePthread(pthread_join(threads[i], NULL), "ERRORE pthread_join");
+    for (int i = 0; i < THREAD_COUNT-1; i++) {
+      report_pthread_error(pthread_join(threads[i], NULL), "ERRORE pthread_join");
     }
 
     /* Projectiles last, when no thread can create them. Cancel first: one could wait forever on a full buffer. */
-    for (int i = 0; i < NUMERO_PROIETTILI; i++) {
-      if (proiettileCreato[i]) {
-        (void)pthread_cancel(threadProiettile[i]);  /* not joined yet: cannot fail */
-        segnalaErrorePthread(pthread_join(threadProiettile[i], NULL), "ERRORE pthread_join proiettile");
-        proiettileCreato[i]=false;
+    for (int i = 0; i < PROJECTILE_COUNT; i++) {
+      if (projectile_joinable[i]) {
+        (void)pthread_cancel(projectile_threads[i]);  /* not joined yet: cannot fail */
+        report_pthread_error(pthread_join(projectile_threads[i], NULL), "ERRORE pthread_join proiettile");
+        projectile_joinable[i]=false;
       }
     }
 
     /* No thread of the round is left: SIGWINCH comes back to this thread. */
-    mascheraSigwinch(SIG_UNBLOCK);
+    mask_sigwinch(SIG_UNBLOCK);
 
-    segnalaErrorePthread(pthread_mutex_destroy(&mutex), "ERRORE pthread_mutex_destroy");
-    segnalaErrorePthread(pthread_mutex_destroy(&mutex_rana), "ERRORE pthread_mutex_destroy");
-    segnalaErrorePthread(pthread_mutex_destroy(&pause_mutex), "ERRORE pthread_mutex_destroy");
+    report_pthread_error(pthread_mutex_destroy(&mutex), "ERRORE pthread_mutex_destroy");
+    report_pthread_error(pthread_mutex_destroy(&frog_mutex), "ERRORE pthread_mutex_destroy");
+    report_pthread_error(pthread_mutex_destroy(&pause_mutex), "ERRORE pthread_mutex_destroy");
     if (sem_destroy(&empty) < 0)
       perror("ERRORE sem_destroy");
     if (sem_destroy(&full) < 0)
@@ -199,21 +199,21 @@ void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox) {
 /**
  * @brief Sets the data the threads share
  */
-void initDatiThread(){
+void init_thread_data(){
 
-  terminaSeErrorePthread(pthread_mutex_init(&mutex, NULL), "ERRORE pthread_mutex_init");
-  terminaSeErrorePthread(pthread_mutex_init(&mutex_rana, NULL), "ERRORE pthread_mutex_init");
-  terminaSeErrorePthread(pthread_mutex_init(&pause_mutex, NULL), "ERRORE pthread_mutex_init");
+  exit_on_pthread_error(pthread_mutex_init(&mutex, NULL), "ERRORE pthread_mutex_init");
+  exit_on_pthread_error(pthread_mutex_init(&frog_mutex, NULL), "ERRORE pthread_mutex_init");
+  exit_on_pthread_error(pthread_mutex_init(&pause_mutex, NULL), "ERRORE pthread_mutex_init");
   pause_flag = false;
 
   /* no projectile to join yet */
-  memset(proiettileCreato, 0, sizeof(proiettileCreato));
+  memset(projectile_joinable, 0, sizeof(projectile_joinable));
 
   /* set before the threads exist: pthread_create makes it visible to all of them */
-  struct segnali segnaliCollisioni;
-  initSegnaliCollisioni(&segnaliCollisioni);
-  publish_signals(&segnaliCollisioni);
-  time_left=ISTANTE*TEMPO_MANCHE;
+  struct collision_signals signals;
+  init_collision_signals(&signals);
+  publish_signals(&signals);
+  time_left=ONE_SECOND*ROUND_SECONDS;
   
   if (sem_init(&empty, 0, BUFFER_SIZE) < 0 || sem_init(&full, 0, 0) < 0) {
     perror("ERRORE sem_init");
@@ -221,24 +221,24 @@ void initDatiThread(){
   }
 
 
-  memset(buffer_coordinate, 0, sizeof(buffer_coordinate));
+  memset(entity_buffer, 0, sizeof(entity_buffer));
   count = 0;  
   in = 0;     
   out = 0;    
 
-  termineManche=false;
+  round_over=false;
 } 
 
 
 /**
  * @brief Waits on a semaphore, also when a signal interrupts the wait
  * 
- * @param semaforo The semaphore
+ * @param semaphore The semaphore
  */
-static void attendiSemaforo(sem_t *semaforo) {
+static void wait_semaphore(sem_t *semaphore) {
 
   /* Interrupted by a signal: wait again. */
-  while (sem_wait(semaforo) < 0) {
+  while (sem_wait(semaphore) < 0) {
     if (errno != EINTR) {
       perror("ERRORE sem_wait");
       exit(1);
@@ -251,11 +251,11 @@ static void attendiSemaforo(sem_t *semaforo) {
 /**
  * @brief Increments a semaphore. Ends the program if the semaphore is not valid
  * 
- * @param semaforo The semaphore
+ * @param semaphore The semaphore
  */
-static void segnalaSemaforo(sem_t *semaforo) {
+static void post_semaphore(sem_t *semaphore) {
 
-  if (sem_post(semaforo) < 0) {
+  if (sem_post(semaphore) < 0) {
     perror("ERRORE sem_post");
     exit(1);
   }
@@ -266,19 +266,19 @@ static void segnalaSemaforo(sem_t *semaforo) {
 /**
  * @brief Puts an entity in the shared buffer. Waits if the buffer is full
  * 
- * @param oggetto The entity
+ * @param entity The entity
  */
-void produciCoordinate(struct posizione oggetto){
+void buffer_put(struct entity entity){
   
-  attendiSemaforo(&empty);
-  bloccaMutex(&mutex);
+  wait_semaphore(&empty);
+  lock_mutex(&mutex);
 
-  buffer_coordinate[in] = oggetto;
+  entity_buffer[in] = entity;
   in = (in + 1) % BUFFER_SIZE;
   count++;
 
-  sbloccaMutex(&mutex);
-  segnalaSemaforo(&full);
+  unlock_mutex(&mutex);
+  post_semaphore(&full);
 }
 
 
@@ -286,19 +286,19 @@ void produciCoordinate(struct posizione oggetto){
 /**
  * @brief Takes an entity from the shared buffer. Waits if the buffer is empty
  * 
- * @param oggetto Where the entity is written
+ * @param entity Where the entity is written
  */
-void consumaCoordinate(struct posizione *oggetto){
+void buffer_get(struct entity *entity){
   
-  attendiSemaforo(&full);
-  bloccaMutex(&mutex);
+  wait_semaphore(&full);
+  lock_mutex(&mutex);
 
-  *oggetto = buffer_coordinate[out];
+  *entity = entity_buffer[out];
   out = (out + 1) % BUFFER_SIZE;
   count--;
 
-  sbloccaMutex(&mutex);
-  segnalaSemaforo(&empty);
+  unlock_mutex(&mutex);
+  post_semaphore(&empty);
 }
 
 
@@ -306,15 +306,15 @@ void consumaCoordinate(struct posizione *oggetto){
 /**
  * @brief Publishes the signals the entity threads read, one atomic write per field
  * 
- * @param segnaliCollisioni The copy mancheControl works on
+ * @param signals The copy run_control works on
  */
-void publish_signals(const struct segnali *segnaliCollisioni) {
+void publish_signals(const struct collision_signals *signals) {
 
-  published.idCoccodrilloTrasportoRana = segnaliCollisioni->idCoccodrilloTrasportoRana;
-  published.disattivaProiettileRana = segnaliCollisioni->disattivaProiettileRana;
-  published.nemicoColpito = segnaliCollisioni->nemicoColpito;
-  published.idPiantaUccisa = segnaliCollisioni->idPiantaUccisa;
-  published.idProiettilePiantaColliso = segnaliCollisioni->idProiettilePiantaColliso;
+  published.carrier_lane = signals->carrier_lane;
+  published.stop_frog_projectile = signals->stop_frog_projectile;
+  published.hit_enemy_lane = signals->hit_enemy_lane;
+  published.killed_plant_id = signals->killed_plant_id;
+  published.collided_projectile_id = signals->collided_projectile_id;
 }
 
 
@@ -322,9 +322,9 @@ void publish_signals(const struct segnali *segnaliCollisioni) {
 /**
  * @brief Pauses the round, or starts it again
  */
-void pausaManche() {
+void toggle_pause() {
 
-  bloccaMutex(&pause_mutex);
+  lock_mutex(&pause_mutex);
   pause_flag = !pause_flag;
-  sbloccaMutex(&pause_mutex);
+  unlock_mutex(&pause_mutex);
 }

@@ -3,14 +3,14 @@
 /**
  * @brief Moves a crocodile one step in its direction
  * 
- * @param coccodrillo The crocodile
+ * @param crocodile The crocodile
  */
-void muoviCoccodrillo(struct posizione *coccodrillo)
+void move_crocodile(struct entity *crocodile)
 {
-  if (coccodrillo->direzione == VERSO_DESTRA)
-    muoviDestra(coccodrillo);                 
+  if (crocodile->direction == DIRECTION_RIGHT)
+    move_right(crocodile);                 
   else
-    muoviSinistra(coccodrillo);
+    move_left(crocodile);
 }
 
 
@@ -18,27 +18,27 @@ void muoviCoccodrillo(struct posizione *coccodrillo)
 /**
  * @brief Moves the frog one step, if the key is an arrow
  * 
- * @param posizioneOggetto The frog
- * @param tastoPremuto The key pressed
+ * @param entity The frog
+ * @param key The key pressed
  */
-void muoviRana(struct posizione *posizioneOggetto, int tastoPremuto)
+void move_frog(struct entity *entity, int key)
 {
-  switch (tastoPremuto)            
+  switch (key)            
   {
-    case SU: 
-      muoviSopra(posizioneOggetto);
+    case ARROW_UP: 
+      move_up(entity);
       break;
 
-    case GIU: 
-      muoviSotto(posizioneOggetto);
+    case ARROW_DOWN: 
+      move_down(entity);
       break;
 
-    case SINISTRA: 
-      muoviSinistra(posizioneOggetto);
+    case ARROW_LEFT: 
+      move_left(entity);
       break;
 
-    case DESTRA:
-      muoviDestra(posizioneOggetto);
+    case ARROW_RIGHT:
+      move_right(entity);
       break;
   }
 }
@@ -48,38 +48,38 @@ void muoviRana(struct posizione *posizioneOggetto, int tastoPremuto)
 /**
  * @brief Moves the frog or its projectile one step up
  * 
- * @param posizioneOggetto The entity to move
+ * @param entity The entity to move
  */
-void muoviSopra(struct posizione *posizioneOggetto)
+void move_up(struct entity *entity)
 {
 
   /* the frog's projectile */
-  if (posizioneOggetto->idOggetto == ID_PROIETTILE_RANA) {
-    if (posizioneOggetto->y == 5)
-      posizioneOggetto->y = HIDE;                             /* end of its flight */
-    else if (posizioneOggetto->y > 5)
-      posizioneOggetto->y -= PASSO_PROIETTILE_Y;
+  if (entity->id == ID_FROG_PROJECTILE) {
+    if (entity->y == 5)
+      entity->y = HIDE;                                       /* end of its flight */
+    else if (entity->y > 5)
+      entity->y -= PROJECTILE_STEP_Y;
   } 
   /* the frog */
   else{
     
     /* a wall between two dens: cancel the step */
-    if (posizioneOggetto->y - PASSOY < 5 && ((posizioneOggetto->x >= 1 && posizioneOggetto->x <= 10) || (posizioneOggetto->x + 3 >= 1 && posizioneOggetto->x + 3 <= 10)))
-      posizioneOggetto->y += PASSOY;
-    if (posizioneOggetto->y - PASSOY < 5 && ((posizioneOggetto->x >= 21 && posizioneOggetto->x <= 35) || (posizioneOggetto->x + 3 >= 21 && posizioneOggetto->x + 3 <= 35)))
-      posizioneOggetto->y += PASSOY;
-    if (posizioneOggetto->y - PASSOY < 5 && ((posizioneOggetto->x >= 46 && posizioneOggetto->x <= 60) || (posizioneOggetto->x + 3 >= 46 && posizioneOggetto->x + 3 <= 60)))
-      posizioneOggetto->y += PASSOY;
-    if (posizioneOggetto->y - PASSOY < 5 && ((posizioneOggetto->x >= 71 && posizioneOggetto->x <= 85) || (posizioneOggetto->x + 3 >= 71 && posizioneOggetto->x + 3 <= 85)))
-      posizioneOggetto->y += PASSOY;
-    if (posizioneOggetto->y - PASSOY < 5 && ((posizioneOggetto->x >= 96 && posizioneOggetto->x <= 110) || (posizioneOggetto->x + 3 >= 96 && posizioneOggetto->x + 3 <= 110)))
-      posizioneOggetto->y += PASSOY;
-    if (posizioneOggetto->y - PASSOY < 5 && ((posizioneOggetto->x >= 121 && posizioneOggetto->x <= 130) || (posizioneOggetto->x + 3 >= 121 && posizioneOggetto->x + 3 <= 130)))
-      posizioneOggetto->y += PASSOY;
+    if (entity->y - STEP_Y < 5 && ((entity->x >= 1 && entity->x <= 10) || (entity->x + 3 >= 1 && entity->x + 3 <= 10)))
+      entity->y += STEP_Y;
+    if (entity->y - STEP_Y < 5 && ((entity->x >= 21 && entity->x <= 35) || (entity->x + 3 >= 21 && entity->x + 3 <= 35)))
+      entity->y += STEP_Y;
+    if (entity->y - STEP_Y < 5 && ((entity->x >= 46 && entity->x <= 60) || (entity->x + 3 >= 46 && entity->x + 3 <= 60)))
+      entity->y += STEP_Y;
+    if (entity->y - STEP_Y < 5 && ((entity->x >= 71 && entity->x <= 85) || (entity->x + 3 >= 71 && entity->x + 3 <= 85)))
+      entity->y += STEP_Y;
+    if (entity->y - STEP_Y < 5 && ((entity->x >= 96 && entity->x <= 110) || (entity->x + 3 >= 96 && entity->x + 3 <= 110)))
+      entity->y += STEP_Y;
+    if (entity->y - STEP_Y < 5 && ((entity->x >= 121 && entity->x <= 130) || (entity->x + 3 >= 121 && entity->x + 3 <= 130)))
+      entity->y += STEP_Y;
 
     /* not past the top border */
-    if (posizioneOggetto->y - ALTEZZA_OGGETTO - PASSOY < 0 || (posizioneOggetto->y > 0 && posizioneOggetto->y - 1 != 0)) {
-      posizioneOggetto->y = (posizioneOggetto->y - PASSOY < 0) ? 2 : posizioneOggetto->y - PASSOY;
+    if (entity->y - SPRITE_HEIGHT - STEP_Y < 0 || (entity->y > 0 && entity->y - 1 != 0)) {
+      entity->y = (entity->y - STEP_Y < 0) ? 2 : entity->y - STEP_Y;
     }
   }
 }
@@ -89,23 +89,23 @@ void muoviSopra(struct posizione *posizioneOggetto)
 /**
  * @brief Moves the frog or a plant's projectile one step down
  * 
- * @param posizioneOggetto The entity to move
+ * @param entity The entity to move
  */
-void muoviSotto(struct posizione *posizioneOggetto)
+void move_down(struct entity *entity)
 {
   /* a plant's projectile */
-  if (posizioneOggetto->idOggetto >= ID_PROIETTILE_PIANTA_1 && posizioneOggetto->idOggetto <= ID_PROIETTILE_PIANTA_3) {
-    if (posizioneOggetto->y == Y_PLAYGROUND)
-      posizioneOggetto->y = HIDE;                               /* end of its flight */
-    else if (posizioneOggetto->y < Y_PLAYGROUND)
-      posizioneOggetto->y += PASSO_PROIETTILE_Y;
+  if (entity->id >= ID_PLANT_PROJECTILE_1 && entity->id <= ID_PLANT_PROJECTILE_3) {
+    if (entity->y == Y_PLAYGROUND)
+      entity->y = HIDE;                                         /* end of its flight */
+    else if (entity->y < Y_PLAYGROUND)
+      entity->y += PROJECTILE_STEP_Y;
   } 
   /* the frog */
   else {
-    if (posizioneOggetto->y + ALTEZZA_OGGETTO > MAXY)
-      posizioneOggetto->y = Y_PLAYGROUND - ALTEZZA_OGGETTO;     /* back inside the window */
-    else if (posizioneOggetto->y < Y_PLAYGROUND - ALTEZZA_OGGETTO)
-      posizioneOggetto->y += PASSOY;
+    if (entity->y + SPRITE_HEIGHT > MAXY)
+      entity->y = Y_PLAYGROUND - SPRITE_HEIGHT;                 /* back inside the window */
+    else if (entity->y < Y_PLAYGROUND - SPRITE_HEIGHT)
+      entity->y += STEP_Y;
   }
 }
 
@@ -114,19 +114,19 @@ void muoviSotto(struct posizione *posizioneOggetto)
 /**
  * @brief Moves an entity one step right
  * 
- * @param posizioneOggetto The entity to move
+ * @param entity The entity to move
  */
-void muoviDestra(struct posizione *posizioneOggetto)
+void move_right(struct entity *entity)
 {
   /* too far right: back inside the window */
-  if (posizioneOggetto->x + LUNGHEZZA_RANA + PASSOX > X_PLAYGROUND-PASSOX){
-    posizioneOggetto->x = X_PLAYGROUND - LUNGHEZZA_RANA;
+  if (entity->x + FROG_WIDTH + STEP_X > X_PLAYGROUND-STEP_X){
+    entity->x = X_PLAYGROUND - FROG_WIDTH;
   }
   else {
-    if (posizioneOggetto->idOggetto == ID_RANA)
-      posizioneOggetto->x += PASSOX;
-    else if (posizioneOggetto->x < X_PLAYGROUND)
-      posizioneOggetto->x += PASSOX;
+    if (entity->id == ID_FROG)
+      entity->x += STEP_X;
+    else if (entity->x < X_PLAYGROUND)
+      entity->x += STEP_X;
   }
 }
 
@@ -135,14 +135,14 @@ void muoviDestra(struct posizione *posizioneOggetto)
 /**
  * @brief Moves an entity one step left
  * 
- * @param posizioneOggetto The entity to move
+ * @param entity The entity to move
  */
-void muoviSinistra(struct posizione *posizioneOggetto) {
+void move_left(struct entity *entity) {
     /* the frog, if it stays inside the window */
-    if ((posizioneOggetto->idOggetto == ID_RANA && posizioneOggetto->x > 1 && posizioneOggetto->x - PASSOX != 2) || 
+    if ((entity->id == ID_FROG && entity->x > 1 && entity->x - STEP_X != 2) || 
       /* any other entity, up to the border */
-      (posizioneOggetto->idOggetto != ID_RANA && posizioneOggetto->x > BORDO_SINISTRO)) 
+      (entity->id != ID_FROG && entity->x > LEFT_BORDER)) 
     {
-      posizioneOggetto->x -= PASSOX;
+      entity->x -= STEP_X;
     }
 }

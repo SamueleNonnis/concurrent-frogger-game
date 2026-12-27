@@ -3,69 +3,69 @@
 /**
  * @brief Puts the frog at the start
  * 
- * @param rana The frog
+ * @param frog The frog
  */
-void initRana(struct posizione *rana){
-  memset(rana, 0, sizeof(*rana));  /* every byte is set: the process version writes the structure to a pipe */
-  rana->idOggetto=ID_RANA;
-  rana->x=START_X_RANA;
-  rana->y=START_Y_RANA;
+void init_frog(struct entity *frog){
+  memset(frog, 0, sizeof(*frog));  /* every byte is set: the process version writes the structure to a pipe */
+  frog->id=ID_FROG;
+  frog->x=FROG_START_X;
+  frog->y=FROG_START_Y;
 }
 
 
 /**
  * @brief Puts a projectile where the entity that fires it is
  * 
- * @param proiettile The projectile
- * @param pos_oggettoPartenza The entity that fires
+ * @param projectile The projectile
+ * @param shooter The entity that fires
  */
-void initProiettile(struct posizione *proiettile, struct posizione pos_oggettoPartenza){
-  memset(proiettile, 0, sizeof(*proiettile));  /* every byte is set: the process version writes the structure to a pipe */
+void init_projectile(struct entity *projectile, struct entity shooter){
+  memset(projectile, 0, sizeof(*projectile));  /* every byte is set: the process version writes the structure to a pipe */
 
-  if(pos_oggettoPartenza.idOggetto==ID_RANA)
-    proiettile->idOggetto=ID_PROIETTILE_RANA;
+  if(shooter.id==ID_FROG)
+    projectile->id=ID_FROG_PROJECTILE;
   /* the projectile of a plant has the id of the plant + 10 */
-  else if(pos_oggettoPartenza.idOggetto>=ID_PIANTA_1 && pos_oggettoPartenza.idOggetto<=ID_PIANTA_3)
-    proiettile->idOggetto=pos_oggettoPartenza.idOggetto+10;                                           
+  else if(shooter.id>=ID_PLANT_1 && shooter.id<=ID_PLANT_3)
+    projectile->id=shooter.id+10;                                           
   /* unknown shooter: no entity has this id */
   else
-    proiettile->idOggetto=INIT_VAL;
+    projectile->id=INIT_VAL;
   
   /* from the middle column of the shooter */
-  proiettile->x=pos_oggettoPartenza.x+2;
-  proiettile->y=pos_oggettoPartenza.y;
+  projectile->x=shooter.x+2;
+  projectile->y=shooter.y;
 }
 
 
 /**
  * @brief Sets the direction, the type and the starting point of a crocodile
  * 
- * @param coccodrillo The crocodile
- * @param flusso Its lane, 1 to 8
- * @param direzioneFlussiPari Direction of the even lanes
+ * @param crocodile The crocodile
+ * @param lane Its lane, 1 to 8
+ * @param even_direction Direction of the even lanes
  */
-void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlussiPari){
-  memset(coccodrillo, 0, sizeof(*coccodrillo));  /* every byte is set: the process version writes the structure to a pipe */
+void init_crocodile(struct entity *crocodile, int lane, int even_direction){
+  memset(crocodile, 0, sizeof(*crocodile));  /* every byte is set: the process version writes the structure to a pipe */
 
   /* the odd lanes go the opposite way */
-  int direzioneFlussiDispari = (direzioneFlussiPari == VERSO_DESTRA) ? VERSO_SINISTRA : VERSO_DESTRA;
+  int odd_direction = (even_direction == DIRECTION_RIGHT) ? DIRECTION_LEFT : DIRECTION_RIGHT;
 
-  if (flusso % 2 == 0)
-    coccodrillo->direzione = direzioneFlussiPari;
+  if (lane % 2 == 0)
+    crocodile->direction = even_direction;
   else 
-    coccodrillo->direzione = direzioneFlussiDispari;
+    crocodile->direction = odd_direction;
 
-  setTipoCoccodrillo(coccodrillo);
+  set_crocodile_type(crocodile);
   
   /* the row depends on the lane, the starting column on the direction */
-  for (int i = PRIMO_FLUSSO, y = Y_PRIMOFLUSSO; i <= OTTAVO_FLUSSO; i++, y-=PASSOY)
+  for (int i = FIRST_LANE, y = FIRST_LANE_Y; i <= LAST_LANE; i++, y-=STEP_Y)
   {
-    if(i == flusso){
-      coccodrillo->y=y;
-      if(coccodrillo->direzione==VERSO_DESTRA)
-        coccodrillo->x=COCCODRILLO_START_DX;
+    if(i == lane){
+      crocodile->y=y;
+      if(crocodile->direction==DIRECTION_RIGHT)
+        crocodile->x=CROCODILE_START_GOING_RIGHT;
       else
-        coccodrillo->x=COCCODRILLO_START_SX;
+        crocodile->x=CROCODILE_START_GOING_LEFT;
     }
   }
 }
@@ -74,31 +74,31 @@ void initCoccodrillo(struct posizione *coccodrillo, int flusso, int direzioneFlu
 /**
  * @brief Picks at random the type of a crocodile and, for an enemy, where it dives
  * 
- * @param coccodrillo The crocodile
+ * @param crocodile The crocodile
  */
-void setTipoCoccodrillo(struct posizione *coccodrillo){
+void set_crocodile_type(struct entity *crocodile){
 
-  coccodrillo->tipo = (rand() % 100 < PROBABILITA_NEMICI) ? NEMICO : BUONO;
+  crocodile->type = (rand() % 100 < ENEMY_PROBABILITY) ? ENEMY : GOOD;
 
   /* the columns a crocodile can dive at */
-  int coordinateImmersione[16];
+  int dive_columns[16];
   for (int i = 0, x=31; i < 16; i++, x+=5)
-    coordinateImmersione[i]=x;
+    dive_columns[i]=x;
 
-  if(coccodrillo->tipo==BUONO){
-    if(coccodrillo->direzione==VERSO_DESTRA)
-      coccodrillo->idOggetto=ID_BUONO_DX;     /* the id holds both the type and the direction */
+  if(crocodile->type==GOOD){
+    if(crocodile->direction==DIRECTION_RIGHT)
+      crocodile->id=ID_GOOD_RIGHT;            /* the id holds both the type and the direction */
     else
-      coccodrillo->idOggetto=ID_BUONO_SX;
+      crocodile->id=ID_GOOD_LEFT;
   }
   else{
-    if(coccodrillo->direzione==VERSO_DESTRA)
-      coccodrillo->idOggetto=ID_NEMICO_DX;
+    if(crocodile->direction==DIRECTION_RIGHT)
+      crocodile->id=ID_ENEMY_RIGHT;
     else
-      coccodrillo->idOggetto=ID_NEMICO_SX;
+      crocodile->id=ID_ENEMY_LEFT;
     do{
-      coccodrillo->x_immersione = coordinateImmersione[(rand()%16)+0];
-    }while(coccodrillo->x_immersione%2==0);   /* odd columns only */
+      crocodile->dive_x = dive_columns[(rand()%16)+0];
+    }while(crocodile->dive_x%2==0);           /* odd columns only */
   }
 }
 
@@ -106,47 +106,47 @@ void setTipoCoccodrillo(struct posizione *coccodrillo){
 /**
  * @brief Turns an enemy crocodile into a good one, after the frog has hit it
  * 
- * @param coccodrillo   The crocodile
- * @param idCoccodrillo The id it takes back after a dive
+ * @param crocodile The crocodile
+ * @param crocodile_id The id it takes back after a dive
  */
-void convert_crocodile(struct posizione *coccodrillo, int *idCoccodrillo){
-  coccodrillo->tipo=BUONO;
-  if(coccodrillo->direzione==VERSO_DESTRA)
-    coccodrillo->idOggetto=ID_BUONO_DX;
+void convert_crocodile(struct entity *crocodile, int *crocodile_id){
+  crocodile->type=GOOD;
+  if(crocodile->direction==DIRECTION_RIGHT)
+    crocodile->id=ID_GOOD_RIGHT;
   else
-    coccodrillo->idOggetto=ID_BUONO_SX;
-  *idCoccodrillo=coccodrillo->idOggetto;
+    crocodile->id=ID_GOOD_LEFT;
+  *crocodile_id=crocodile->id;
 }
 
 
 /**
  * @brief Picks at random the wait between two moves of a crocodile
  * 
- * @param timeout Where the wait is written, in milliseconds
- * @param flusso The lane, 1 to 8
+ * @param delay Where the wait is written, in milliseconds
+ * @param lane The lane, 1 to 8
  */
-void initTimeoutCoccodrillo(int *timeout, int flusso){
+void init_crocodile_delay(int *delay, int lane){
 
-  switch (flusso)
+  switch (lane)
   {
   case 1:
   case 8:
-    *timeout = (rand() % (MAX_VELOCITA_1) + MIN_VELOCITA_1);      /* outer lanes, the slowest */
+    *delay = (rand() % (CROCODILE_DELAY_RANGE_1) + CROCODILE_DELAY_MIN_1);  /* outer lanes, the slowest */
     break;
   
   case 2:
   case 7:
-      *timeout = (rand() % (MAX_VELOCITA_2) + MIN_VELOCITA_2);
+      *delay = (rand() % (CROCODILE_DELAY_RANGE_2) + CROCODILE_DELAY_MIN_2);
     break;
 
   case 3:
   case 6:
-      *timeout = (rand() % (MAX_VELOCITA_3) + MIN_VELOCITA_3);
+      *delay = (rand() % (CROCODILE_DELAY_RANGE_3) + CROCODILE_DELAY_MIN_3);
     break;
 
   case 4:
   case 5:
-      *timeout = (rand() % (MAX_VELOCITA_4) + MIN_VELOCITA_4);      /* inner lanes, the fastest */
+      *delay = (rand() % (CROCODILE_DELAY_RANGE_4) + CROCODILE_DELAY_MIN_4);    /* inner lanes, the fastest */
     break;
   default:
     break;
@@ -157,36 +157,36 @@ void initTimeoutCoccodrillo(int *timeout, int flusso){
 /**
  * @brief Puts a plant at a random point of the upper lawn
  * 
- * @param pianta The plant
- * @param id From ID_PIANTA_1 to ID_PIANTA_3
+ * @param plant The plant
+ * @param id From ID_PLANT_1 to ID_PLANT_3
  */
-void initPianta(struct posizione *pianta, int id){
-  memset(pianta, 0, sizeof(*pianta));  /* every byte is set: the process version writes the structure to a pipe */
+void init_plant(struct entity *plant, int id){
+  memset(plant, 0, sizeof(*plant));  /* every byte is set: the process version writes the structure to a pipe */
 
   /* the columns a plant can be in */
-  int coordinatePiante[24];
+  int plant_columns[24];
   for (int i = 0, x=6; i < 24; i++, x+=5)
-    coordinatePiante[i]=x;
+    plant_columns[i]=x;
 
-  pianta->idOggetto=id;
+  plant->id=id;
   /* row 6, 7 or 9 */
-  pianta->y=(rand()%4)+6;
-  if(pianta->y==8)
-    pianta->y--;
+  plant->y=(rand()%4)+6;
+  if(plant->y==8)
+    plant->y--;
 
   /* one third of the lawn for each plant */
   switch (id)
   {
-    case ID_PIANTA_1:
-        pianta->x=coordinatePiante[(rand()%8)+0];  
+    case ID_PLANT_1:
+        plant->x=plant_columns[(rand()%8)+0];  
       break;
 
-    case ID_PIANTA_2:
-        pianta->x=coordinatePiante[(rand()%8)+8];
+    case ID_PLANT_2:
+        plant->x=plant_columns[(rand()%8)+8];
       break;
     
-    case ID_PIANTA_3:
-        pianta->x=coordinatePiante[(rand()%8)+16];  
+    case ID_PLANT_3:
+        plant->x=plant_columns[(rand()%8)+16];  
       break;
 
     default:
@@ -199,20 +199,20 @@ void initPianta(struct posizione *pianta, int id){
 /**
  * @brief Marks every entity as not on the map yet
  * 
- * @param posizioni_entita The entities
+ * @param entities The entities
  */
-void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]){
+void init_entities(struct entity entities[ENTITY_COUNT]){
 
-  memset(posizioni_entita, 0, sizeof(struct posizione)*NUMERO_ENTITA);
+  memset(entities, 0, sizeof(struct entity)*ENTITY_COUNT);
 
-  for (int i = 0; i < NUMERO_ENTITA; i++)
+  for (int i = 0; i < ENTITY_COUNT; i++)
   {
-    posizioni_entita[i].direzione=INIT_VAL;
-    posizioni_entita[i].idOggetto=INIT_VAL;
-    posizioni_entita[i].tipo=INIT_VAL;
-    posizioni_entita[i].x=INIT_VAL;
-    posizioni_entita[i].y=INIT_VAL;
-    posizioni_entita[i].x_immersione=INIT_VAL;
+    entities[i].direction=INIT_VAL;
+    entities[i].id=INIT_VAL;
+    entities[i].type=INIT_VAL;
+    entities[i].x=INIT_VAL;
+    entities[i].y=INIT_VAL;
+    entities[i].dive_x=INIT_VAL;
   }
   
 }
@@ -221,26 +221,26 @@ void initPosizioniEntita(struct posizione posizioni_entita[NUMERO_ENTITA]){
 /**
  * @brief Clears the collision signals
  * 
- * @param segnaliCollisioni The signals
+ * @param signals The signals
  */
-void initSegnaliCollisioni(struct segnali *segnaliCollisioni){
-  memset(segnaliCollisioni, 0, sizeof(*segnaliCollisioni));  /* every byte is set: the process version writes the structure to a pipe */
-  segnaliCollisioni->idCoccodrilloTrasportoRana=-1;
-  segnaliCollisioni->x_ranaSalita=INIT_VAL;
+void init_collision_signals(struct collision_signals *signals){
+  memset(signals, 0, sizeof(*signals));  /* every byte is set: the process version writes the structure to a pipe */
+  signals->carrier_lane=-1;
+  signals->carried_frog_x=INIT_VAL;
 
-  segnaliCollisioni->disattivaProiettileRana=false;
+  signals->stop_frog_projectile=false;
 
-  segnaliCollisioni->nemicoColpito=INIT_VAL;
+  signals->hit_enemy_lane=INIT_VAL;
 
-  segnaliCollisioni->idProiettilePiantaColliso=INIT_VAL;
+  signals->collided_projectile_id=INIT_VAL;
 
-  segnaliCollisioni->idPiantaUccisa=INIT_VAL;
+  signals->killed_plant_id=INIT_VAL;
 
-  segnaliCollisioni->ranaAnnegata=false;
-  segnaliCollisioni->idTanaChiusa=INIT_VAL;
+  signals->frog_dead=false;
+  signals->den_id=INIT_VAL;
 
   for (int i = 0; i < 15; i++)
-    segnaliCollisioni->flagPuntiProgresso[i]=false;
+    signals->progress_awarded[i]=false;
   
 }
 
@@ -248,16 +248,16 @@ void initSegnaliCollisioni(struct segnali *segnaliCollisioni){
 /**
  * @brief Sets the state of a new game
  * 
- * @param playerInfo State of the player
+ * @param player_info State of the player
  */
-void initPlayerInfo(struct gameInfo *playerInfo){
-  playerInfo->vite=NUMERO_VITE;
-  playerInfo->taneRimaste=NUMERO_TANE;
-  playerInfo->tempoResiduo=TEMPO_MANCHE;
-  playerInfo->punteggio=PUNTEGGIO_INIZIALE;
+void init_player_info(struct game_info *player_info){
+  player_info->lives=INITIAL_LIVES;
+  player_info->dens_left=DEN_COUNT;
+  player_info->time_left=ROUND_SECONDS;
+  player_info->score=INITIAL_SCORE;
 
   for (int i = 0; i < 5; i++)
-    playerInfo->schemaTane[i]=0;
+    player_info->closed_dens[i]=0;
 }
 
 
@@ -265,82 +265,82 @@ void initPlayerInfo(struct gameInfo *playerInfo){
 /**
  * @brief Clears the reason why a round ended
  * 
- * @param segnaliManche The flags
+ * @param round_end The flags
  */
-void initSegnaliManche(struct segnaliManche *segnaliManche){
-  segnaliManche->ranaMorta=false;
-  segnaliManche->tempoScaduto=false;
-  segnaliManche->tanaChiusa=false;
-  segnaliManche->idTanaChiusa=INIT_VAL;
+void init_round_end(struct round_end *round_end){
+  round_end->frog_dead=false;
+  round_end->time_over=false;
+  round_end->den_reached=false;
+  round_end->den_id=INIT_VAL;
 }
 
 
 /**
  * @brief Makes a crocodile dive, at a border or at the column of an enemy, or wait for its next move
  * 
- * @param timeout Wait between two moves, in milliseconds
+ * @param delay Wait between two moves, in milliseconds
  * @param i Step of the dive
- * @param pos_coccodrillo The crocodile
- * @param idCoccodrillo The id it takes back after a blink
+ * @param crocodile The crocodile
+ * @param crocodile_id The id it takes back after a blink
  * @return true while it dives
  */
-bool immersioneCoccodrillo(int timeout, int *i, struct posizione *pos_coccodrillo, int *idCoccodrillo){
+bool dive_crocodile(int delay, int *i, struct entity *crocodile, int *crocodile_id){
 
-  bool immersione = false;
+  bool diving = false;
 
   /* at its diving column, or at a border */
-  if((pos_coccodrillo->tipo==NEMICO && pos_coccodrillo->x == pos_coccodrillo->x_immersione) 
-    ||(pos_coccodrillo->x + LUNGHEZZA_COCCODRILLO >= X_PLAYGROUND) 
-    ||(pos_coccodrillo->x <= BORDO_SINISTRO+1))
+  if((crocodile->type==ENEMY && crocodile->x == crocodile->dive_x) 
+    ||(crocodile->x + CROCODILE_WIDTH >= X_PLAYGROUND) 
+    ||(crocodile->x <= LEFT_BORDER+1))
   {
-    immersione=true;
+    diving=true;
             
     if(*i%2==0)
-      pos_coccodrillo->idOggetto=ID_SPAZIO_VUOTO;       /* it blinks */
+      crocodile->id=ID_BLANK;                           /* it blinks */
     if(*i%2!=0 && *i!= 9)
-      pos_coccodrillo->idOggetto=*idCoccodrillo;
+      crocodile->id=*crocodile_id;
     if(*i==9)
-      pos_coccodrillo->idOggetto=ANNEGA_RANA;           /* under water: the frog on it drowns */
+      crocodile->id=DROWN_FROG;                         /* under water: the frog on it drowns */
     if(*i>9){
-      immersione=false;                                 /* the dive is over: a new crocodile starts */
+      diving=false;                                     /* the dive is over: a new crocodile starts */
       *i=0;
-      setTipoCoccodrillo(pos_coccodrillo);
-      *idCoccodrillo=pos_coccodrillo->idOggetto;
+      set_crocodile_type(crocodile);
+      *crocodile_id=crocodile->id;
 
-      if(pos_coccodrillo->direzione==1)
-        pos_coccodrillo->x = COCCODRILLO_START_DX;
-      else if(pos_coccodrillo->direzione==2)
-        pos_coccodrillo->x = COCCODRILLO_START_SX;
+      if(crocodile->direction==1)
+        crocodile->x = CROCODILE_START_GOING_RIGHT;
+      else if(crocodile->direction==2)
+        crocodile->x = CROCODILE_START_GOING_LEFT;
 
       napms((rand()%700)+300);                          /* random wait before it shows up */
     }
     
     (*i)++;
-    napms(TIMEOUT_IMMERSIONE);
+    napms(DIVE_DELAY);
   }
   else{
     *i=0;
-    napms(timeout);
+    napms(delay);
   }
 
-  return immersione;
+  return diving;
 }
 
 
 /**
  * @brief Tells whether the frog is on a crocodile
  * 
- * @param coccodrillo The crocodile
- * @param rana The frog
+ * @param crocodile The crocodile
+ * @param frog The frog
  * @return true if the whole frog is on it
  */
-bool isSopraCoccodrillo(struct posizione coccodrillo, struct posizione rana){
+bool is_on_crocodile(struct entity crocodile, struct entity frog){
 
   /* the blank of a dive is still a crocodile */
-  if((coccodrillo.idOggetto>=ID_BUONO_DX && coccodrillo.idOggetto<=ID_NEMICO_SX) || coccodrillo.idOggetto==ID_SPAZIO_VUOTO){
-    if(coccodrillo.y==rana.y){
+  if((crocodile.id>=ID_GOOD_RIGHT && crocodile.id<=ID_ENEMY_LEFT) || crocodile.id==ID_BLANK){
+    if(crocodile.y==frog.y){
 
-      if(rana.x>=coccodrillo.x && rana.x+4 <= coccodrillo.x+14)
+      if(frog.x>=crocodile.x && frog.x+4 <= crocodile.x+14)
         return true;
     }
   }
@@ -352,26 +352,26 @@ bool isSopraCoccodrillo(struct posizione coccodrillo, struct posizione rana){
 /**
  * @brief Finds the den the frog is in
  * 
- * @param rana The frog
+ * @param frog The frog
  * @return The den, 1 to 5, or -1 for none
  */
-int rilevaTana(struct posizione rana){
+int find_den(struct entity frog){
 
-  if (rana.y == COORDINATA_TANE_Y){
+  if (frog.y == DEN_Y){
 
-    if (rana.x==PRIMA_TANA_X1 || rana.x==PRIMA_TANA_X2)
+    if (frog.x==DEN_1_X1 || frog.x==DEN_1_X2)
       return 1;
 
-    else if (rana.x==SECONDA_TANA_X1 || rana.x==SECONDA_TANA_X2)
+    else if (frog.x==DEN_2_X1 || frog.x==DEN_2_X2)
       return 2;
     
-    else if (rana.x==TERZA_TANA_X1 || rana.x==TERZA_TANA_X2)
+    else if (frog.x==DEN_3_X1 || frog.x==DEN_3_X2)
       return 3;
     
-    else if (rana.x==QUARTA_TANA_X1 || rana.x==QUARTA_TANA_X2)
+    else if (frog.x==DEN_4_X1 || frog.x==DEN_4_X2)
       return 4;
     
-    else if (rana.x==QUINTA_TANA_X1 || rana.x==QUINTA_TANA_X2)
+    else if (frog.x==DEN_5_X1 || frog.x==DEN_5_X2)
       return 5;
   }
 
@@ -385,11 +385,11 @@ int rilevaTana(struct posizione rana){
 /**
  * @brief Tells whether the game is over: no lives or no dens left
  * 
- * @param playerInfo State of the player
+ * @param player_info State of the player
  * @return true if it is over
  */
-bool checkFinePartita(struct gameInfo playerInfo){
-  if(playerInfo.vite==0 || playerInfo.taneRimaste==0)
+bool is_game_over(struct game_info player_info){
+  if(player_info.lives==0 || player_info.dens_left==0)
     return true;
   return false;
 }
@@ -398,19 +398,19 @@ bool checkFinePartita(struct gameInfo playerInfo){
 /**
  * @brief Takes away a life or a den after a round
  * 
- * @param playerInfo State of the player
+ * @param player_info State of the player
  */
-void calcolaViteETane(struct gameInfo *playerInfo){
-  if(playerInfo->segnaliManche.ranaMorta==true)
-    playerInfo->vite--;
-  else if(playerInfo->segnaliManche.tempoScaduto==true)
-    playerInfo->vite--;
-  else if(playerInfo->segnaliManche.tanaChiusa==true){
-    playerInfo->taneRimaste--;
-    /* Dens are numbered 1 to 5, schemaTane is indexed 0 to 4. Only the flag was
+void update_lives_and_dens(struct game_info *player_info){
+  if(player_info->round_end.frog_dead==true)
+    player_info->lives--;
+  else if(player_info->round_end.time_over==true)
+    player_info->lives--;
+  else if(player_info->round_end.den_reached==true){
+    player_info->dens_left--;
+    /* Dens are numbered 1 to 5, closed_dens is indexed 0 to 4. Only the flag was
        checked here, never the value used as the index. */
-    if(playerInfo->segnaliManche.idTanaChiusa>=1 && playerInfo->segnaliManche.idTanaChiusa<=5)
-      playerInfo->schemaTane[playerInfo->segnaliManche.idTanaChiusa-1]=1;
+    if(player_info->round_end.den_id>=1 && player_info->round_end.den_id<=5)
+      player_info->closed_dens[player_info->round_end.den_id-1]=1;
   }
 }
 
@@ -418,17 +418,17 @@ void calcolaViteETane(struct gameInfo *playerInfo){
 /**
  * @brief Checks whether the round is over
  * 
- * @param playerInfo State of the player
- * @param segnaliCollisioni The signals
+ * @param player_info State of the player
+ * @param signals The signals
  * @return ROUND_RUNNING, ROUND_TIME_OVER, ROUND_FROG_DEAD, or the number of the den reached, 1 to 5
  */
-int controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollisioni){
+int check_round_end(struct game_info player_info, struct collision_signals signals){
 
-  if(segnaliCollisioni.ranaAnnegata)
+  if(signals.frog_dead)
     return ROUND_FROG_DEAD;
-  else if(segnaliCollisioni.idTanaChiusa>0)
-    return segnaliCollisioni.idTanaChiusa;
-  else if(playerInfo.tempoResiduo==0)
+  else if(signals.den_id>0)
+    return signals.den_id;
+  else if(player_info.time_left==0)
     return ROUND_TIME_OVER;
 
   return ROUND_RUNNING;
@@ -438,55 +438,55 @@ int controlloFineManche(struct gameInfo playerInfo, struct segnali segnaliCollis
 /**
  * @brief Records how the round ended
  * 
- * @param segnaliManche Where the flags are set
- * @param outcome       The value controlloFineManche returned
+ * @param round_end Where the flags are set
+ * @param outcome The value check_round_end returned
  */
-void set_round_outcome(struct segnaliManche *segnaliManche, int outcome){
+void set_round_outcome(struct round_end *round_end, int outcome){
   if(outcome==ROUND_TIME_OVER)
-    segnaliManche->tempoScaduto=true;
-  else if(outcome>=1 && outcome<=NUMERO_TANE){
-    segnaliManche->tanaChiusa=true;
-    segnaliManche->idTanaChiusa=outcome;
+    round_end->time_over=true;
+  else if(outcome>=1 && outcome<=DEN_COUNT){
+    round_end->den_reached=true;
+    round_end->den_id=outcome;
   }
   else if(outcome==ROUND_FROG_DEAD)
-    segnaliManche->ranaMorta=true;
+    round_end->frog_dead=true;
 }
 
 
 /**
  * @brief Stores an entity in its slot
  * 
- * @param valore_letto The entity that has just moved
- * @param posizioni_entita Slot 0 the frog, 1 its projectile, 2-4 plant projectiles, 5-7 plants, 8-15 crocodiles
+ * @param moved The entity that has just moved
+ * @param entities Slot 0 the frog, 1 its projectile, 2-4 plant projectiles, 5-7 plants, 8-15 crocodiles
  */
-void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni_entita[NUMERO_ENTITA]){
+void update_entities(struct entity moved, struct entity entities[ENTITY_COUNT]){
 
-  if(valore_letto.idOggetto==ID_RANA){         
-    posizioni_entita[0]=valore_letto;
+  if(moved.id==ID_FROG){         
+    entities[0]=moved;
   }
-  else if(valore_letto.idOggetto==ID_PROIETTILE_RANA){
-    posizioni_entita[1]=valore_letto;
+  else if(moved.id==ID_FROG_PROJECTILE){
+    entities[1]=moved;
   }
   /* plant projectiles, from the last plant to the first */
-  else if(valore_letto.idOggetto>=ID_PROIETTILE_PIANTA_1 && valore_letto.idOggetto<=ID_PROIETTILE_PIANTA_3){
-    for (int id=ID_PROIETTILE_PIANTA_3, indice=2; id >= ID_PROIETTILE_PIANTA_1; id--, indice++){
-      if (valore_letto.idOggetto==id){
-        posizioni_entita[indice]=valore_letto;
+  else if(moved.id>=ID_PLANT_PROJECTILE_1 && moved.id<=ID_PLANT_PROJECTILE_3){
+    for (int id=ID_PLANT_PROJECTILE_3, slot=2; id >= ID_PLANT_PROJECTILE_1; id--, slot++){
+      if (moved.id==id){
+        entities[slot]=moved;
       }
     }
   }
-  else if(valore_letto.idOggetto>=ID_PIANTA_1 && valore_letto.idOggetto<=ID_PIANTA_3){
-    for (int id=ID_PIANTA_1, indice=5; id <= ID_PIANTA_3; id++, indice++){
-      if (valore_letto.idOggetto==id){
-        posizioni_entita[indice]=valore_letto;
+  else if(moved.id>=ID_PLANT_1 && moved.id<=ID_PLANT_3){
+    for (int id=ID_PLANT_1, slot=5; id <= ID_PLANT_3; id++, slot++){
+      if (moved.id==id){
+        entities[slot]=moved;
       }
     }
   }
   /* the slot of a crocodile depends on its lane */
-  else if(valore_letto.idOggetto==ID_SPAZIO_VUOTO || (valore_letto.idOggetto>=ID_BUONO_DX && valore_letto.idOggetto<=ID_NEMICO_SX)){
-    for (int y=Y_PRIMOFLUSSO, indice=8; y >= Y_OTTAVOFLUSSO; y-=3, indice++){
-      if (valore_letto.y==y){
-        posizioni_entita[indice]=valore_letto;
+  else if(moved.id==ID_BLANK || (moved.id>=ID_GOOD_RIGHT && moved.id<=ID_ENEMY_LEFT)){
+    for (int y=FIRST_LANE_Y, slot=8; y >= LAST_LANE_Y; y-=3, slot++){
+      if (moved.y==y){
+        entities[slot]=moved;
       }
     }
   }
@@ -496,147 +496,147 @@ void aggiornaPosizioni(struct posizione valore_letto, struct posizione posizioni
 /**
  * @brief Finds the collisions, sets the signals and updates the score
  * 
- * @param posizioni_entita The entities
- * @param segnaliCollisioni The signals
- * @param playerInfo State of the player
+ * @param entities The entities
+ * @param signals The signals
+ * @param player_info State of the player
  */
-void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA], struct segnali *segnaliCollisioni, struct gameInfo *playerInfo){
+void handle_collisions(struct entity entities[ENTITY_COUNT], struct collision_signals *signals, struct game_info *player_info){
 
   /* is a crocodile carrying the frog? */
-  segnaliCollisioni->idCoccodrilloTrasportoRana=-1;
+  signals->carrier_lane=-1;
   for (int i = 8; i <= 15; i++)
   {
-    if(isSopraCoccodrillo(posizioni_entita[i], posizioni_entita[0])){
+    if(is_on_crocodile(entities[i], entities[0])){
 
       /* the crocodile is under water */
-      if(posizioni_entita[i].idOggetto==ANNEGA_RANA){
-        segnaliCollisioni->ranaAnnegata=true;
+      if(entities[i].id==DROWN_FROG){
+        signals->frog_dead=true;
       }
       else{
-        segnaliCollisioni->idCoccodrilloTrasportoRana=i-7;
-        segnaliCollisioni->x_ranaSalita=posizioni_entita[0].x;
+        signals->carrier_lane=i-7;
+        signals->carried_frog_x=entities[0].x;
 
         /* points for a lane, once for each lane */
-        for (int y = START_Y_RANA-PASSOY, index=0; index < 8; y-=PASSOY, index++)
+        for (int y = FROG_START_Y-STEP_Y, index=0; index < 8; y-=STEP_Y, index++)
         {
-          if(posizioni_entita[0].y == y && !segnaliCollisioni->flagPuntiProgresso[index]){
-            segnaliCollisioni->flagPuntiProgresso[index]=true;
-            playerInfo->punteggio+=1000;
+          if(entities[0].y == y && !signals->progress_awarded[index]){
+            signals->progress_awarded[index]=true;
+            player_info->score+=1000;
           }
         }
       }
     }
   }
   /* the frog is in the water */
-  if(segnaliCollisioni->idCoccodrilloTrasportoRana==-1 && posizioni_entita[0].y <= 32 && posizioni_entita[0].y >= 11){
-    segnaliCollisioni->ranaAnnegata=true;
+  if(signals->carrier_lane==-1 && entities[0].y <= 32 && entities[0].y >= 11){
+    signals->frog_dead=true;
   }
   /* the frog's projectile is hidden: clear its signal */
-  if(posizioni_entita[1].y==-1){
-    segnaliCollisioni->disattivaProiettileRana=false;
+  if(entities[1].y==-1){
+    signals->stop_frog_projectile=false;
   }
   
   /* a good crocodile stops the frog's projectile */
   for (int i = 8; i <= 15; i++)
   {
-    if(posizioni_entita[i].idOggetto==ID_BUONO_DX || posizioni_entita[i].idOggetto==ID_BUONO_SX)
-      if(posizioni_entita[1].y >= posizioni_entita[i].y && posizioni_entita[1].y <= posizioni_entita[i].y)
-        if(posizioni_entita[1].x+2 >= posizioni_entita[i].x && posizioni_entita[1].x+2 <= posizioni_entita[i].x+14)
-          segnaliCollisioni->disattivaProiettileRana=true;
+    if(entities[i].id==ID_GOOD_RIGHT || entities[i].id==ID_GOOD_LEFT)
+      if(entities[1].y >= entities[i].y && entities[1].y <= entities[i].y)
+        if(entities[1].x+2 >= entities[i].x && entities[1].x+2 <= entities[i].x+14)
+          signals->stop_frog_projectile=true;
   }
   /* the enemy hit has turned good: clear the signal. The crocodile of lane n is in slot n+7 */
-  if(segnaliCollisioni->nemicoColpito>=1 && segnaliCollisioni->nemicoColpito<=8 && posizioni_entita[segnaliCollisioni->nemicoColpito+7].tipo==1){
-    segnaliCollisioni->nemicoColpito=INIT_VAL;
+  if(signals->hit_enemy_lane>=1 && signals->hit_enemy_lane<=8 && entities[signals->hit_enemy_lane+7].type==1){
+    signals->hit_enemy_lane=INIT_VAL;
   }
   /* the frog's projectile turns an enemy into a good crocodile */
   for (int i = 8; i <= 15; i++)
   {
-    if(posizioni_entita[i].idOggetto==ID_NEMICO_DX || posizioni_entita[i].idOggetto==ID_NEMICO_SX)
-      if(posizioni_entita[1].y >= posizioni_entita[i].y && posizioni_entita[1].y <= posizioni_entita[i].y)
-        if(posizioni_entita[1].x+2 >= posizioni_entita[i].x && posizioni_entita[1].x+2 <= posizioni_entita[i].x+14){
-          segnaliCollisioni->disattivaProiettileRana=true;
-          segnaliCollisioni->nemicoColpito=i-7;
+    if(entities[i].id==ID_ENEMY_RIGHT || entities[i].id==ID_ENEMY_LEFT)
+      if(entities[1].y >= entities[i].y && entities[1].y <= entities[i].y)
+        if(entities[1].x+2 >= entities[i].x && entities[1].x+2 <= entities[i].x+14){
+          signals->stop_frog_projectile=true;
+          signals->hit_enemy_lane=i-7;
         }
   }
   /* the plant projectile that was hit is hidden: clear the signal */
   for (int i = 2; i < 5; i++)
   {
-    if(posizioni_entita[i].idOggetto==segnaliCollisioni->idProiettilePiantaColliso && posizioni_entita[i].y==-1){
-      segnaliCollisioni->idProiettilePiantaColliso=INIT_VAL;
+    if(entities[i].id==signals->collided_projectile_id && entities[i].y==-1){
+      signals->collided_projectile_id=INIT_VAL;
     }
   }
   /* the frog's projectile and a plant's destroy each other. A hidden one, y<0, hits nothing */
-  for (int indice=2; indice<5; indice++){
+  for (int slot=2; slot<5; slot++){
       
-      if(posizioni_entita[1].y >= 0 && posizioni_entita[1].y == posizioni_entita[indice].y){
-        if(posizioni_entita[1].x == posizioni_entita[indice].x){
-          segnaliCollisioni->disattivaProiettileRana=true;
-          segnaliCollisioni->idProiettilePiantaColliso=posizioni_entita[indice].idOggetto;
+      if(entities[1].y >= 0 && entities[1].y == entities[slot].y){
+        if(entities[1].x == entities[slot].x){
+          signals->stop_frog_projectile=true;
+          signals->collided_projectile_id=entities[slot].id;
         }
       }
   } 
   /* a plant's projectile kills the frog */
-  for (int id=ID_PROIETTILE_PIANTA_3, indice=2; id >= ID_PROIETTILE_PIANTA_1; id--, indice++){
-      if(posizioni_entita[0].y == posizioni_entita[indice].y){
-        if(posizioni_entita[0].x+2 == posizioni_entita[indice].x){
-          segnaliCollisioni->idProiettilePiantaColliso=id;
-          segnaliCollisioni->ranaAnnegata=true;
+  for (int id=ID_PLANT_PROJECTILE_3, slot=2; id >= ID_PLANT_PROJECTILE_1; id--, slot++){
+      if(entities[0].y == entities[slot].y){
+        if(entities[0].x+2 == entities[slot].x){
+          signals->collided_projectile_id=id;
+          signals->frog_dead=true;
         }
       }
   } 
   /* touching a plant kills the frog */
-  for (int indice=5; indice < 8; indice++){
-      if(posizioni_entita[indice].y > posizioni_entita[0].y && posizioni_entita[indice].y <= posizioni_entita[0].y+2){
-        if(posizioni_entita[indice].x==posizioni_entita[0].x){
-          segnaliCollisioni->ranaAnnegata=true;
+  for (int slot=5; slot < 8; slot++){
+      if(entities[slot].y > entities[0].y && entities[slot].y <= entities[0].y+2){
+        if(entities[slot].x==entities[0].x){
+          signals->frog_dead=true;
         }
       }
   } 
   /* the frog's projectile kills a plant */
-  for (int indice=5; indice < 8; indice++){
-      if(posizioni_entita[indice].y == posizioni_entita[1].y){
-        if(posizioni_entita[indice].x+2==posizioni_entita[1].x){
-          segnaliCollisioni->idPiantaUccisa=posizioni_entita[indice].idOggetto;
-          segnaliCollisioni->disattivaProiettileRana=true;
+  for (int slot=5; slot < 8; slot++){
+      if(entities[slot].y == entities[1].y){
+        if(entities[slot].x+2==entities[1].x){
+          signals->killed_plant_id=entities[slot].id;
+          signals->stop_frog_projectile=true;
         }
       }
   } 
   /* the plant killed is hidden: clear the signal and give the points */
-  /* idPiantaUccisa holds a plant object id, or INIT_VAL (-100) when no plant
+  /* killed_plant_id holds a plant object id, or INIT_VAL (-100) when no plant
      was hit. With INIT_VAL the index below evaluated to -106. */
-  if(segnaliCollisioni->idPiantaUccisa>=ID_PIANTA_1 && segnaliCollisioni->idPiantaUccisa<=ID_PIANTA_3
-     && posizioni_entita[segnaliCollisioni->idPiantaUccisa-6].x == -1){
-    segnaliCollisioni->idPiantaUccisa=INIT_VAL;
-    playerInfo->punteggio+=2000;
+  if(signals->killed_plant_id>=ID_PLANT_1 && signals->killed_plant_id<=ID_PLANT_3
+     && entities[signals->killed_plant_id-6].x == -1){
+    signals->killed_plant_id=INIT_VAL;
+    player_info->score+=2000;
   }
   /* a den already closed kills the frog, an open one gives points */
-  segnaliCollisioni->idTanaChiusa=rilevaTana(posizioni_entita[0]);
-  /* rilevaTana returns -1 whenever the frog is not in a den, which is most of
-     the time, so schemaTane was read two elements before its start on almost
-     every call. Dens are numbered 1 to 5, schemaTane is indexed 0 to 4. */
-  if(segnaliCollisioni->idTanaChiusa>=1 && segnaliCollisioni->idTanaChiusa<=5){
-    if(playerInfo->schemaTane[segnaliCollisioni->idTanaChiusa-1]==1)
-      segnaliCollisioni->ranaAnnegata=true;
+  signals->den_id=find_den(entities[0]);
+  /* find_den returns -1 whenever the frog is not in a den, which is most of
+     the time, so closed_dens was read two elements before its start on almost
+     every call. Dens are numbered 1 to 5, closed_dens is indexed 0 to 4. */
+  if(signals->den_id>=1 && signals->den_id<=5){
+    if(player_info->closed_dens[signals->den_id-1]==1)
+      signals->frog_dead=true;
     else
-      playerInfo->punteggio+=2000;
+      player_info->score+=2000;
   }
 
   /* points for the time alive away from the start, once each */
-  if(posizioni_entita[0].y<START_Y_RANA){
+  if(entities[0].y<FROG_START_Y){
     /* 10 seconds */
-    if(playerInfo->tempoResiduo/ISTANTE==TEMPO_MANCHE-10 && !segnaliCollisioni->flagPuntiProgresso[8]){
-      segnaliCollisioni->flagPuntiProgresso[8]=true;
-      playerInfo->punteggio+=500;
+    if(player_info->time_left/ONE_SECOND==ROUND_SECONDS-10 && !signals->progress_awarded[8]){
+      signals->progress_awarded[8]=true;
+      player_info->score+=500;
     }
     /* 20 seconds */
-    else if(playerInfo->tempoResiduo/ISTANTE==TEMPO_MANCHE-20 && !segnaliCollisioni->flagPuntiProgresso[9]){
-      segnaliCollisioni->flagPuntiProgresso[9]=true;
-      playerInfo->punteggio+=500;
+    else if(player_info->time_left/ONE_SECOND==ROUND_SECONDS-20 && !signals->progress_awarded[9]){
+      signals->progress_awarded[9]=true;
+      player_info->score+=500;
     }
     /* half of the time */
-    else if(playerInfo->tempoResiduo/ISTANTE==TEMPO_MANCHE/2 && !segnaliCollisioni->flagPuntiProgresso[10]){
-      segnaliCollisioni->flagPuntiProgresso[10]=true;
-      playerInfo->punteggio+=1000;
+    else if(player_info->time_left/ONE_SECOND==ROUND_SECONDS/2 && !signals->progress_awarded[10]){
+      signals->progress_awarded[10]=true;
+      player_info->score+=1000;
     }
   }
 }
