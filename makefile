@@ -1,11 +1,11 @@
-# Frogger VS Plants: the same game as processes and as threads.
+# frogger vs plants - same game with processes and with threads
 #
 #   make             both versions
 #   make processes   build/frogger-processes
 #   make threads     build/frogger-threads
-#   make asan        both versions with AddressSanitizer, in build/asan
-#   make ubsan       both versions with UndefinedBehaviorSanitizer, in build/ubsan
-#   make tsan        the thread version with ThreadSanitizer, in build/tsan
+#   make asan        both versions with AddressSanitizer in build/asan
+#   make ubsan       both versions with UndefinedBehaviorSanitizer in build/ubsan
+#   make tsan        thread version with ThreadSanitizer in build/tsan
 #   make clean       remove build
 
 CC = gcc
@@ -31,20 +31,20 @@ $(BUILD)/frogger-processes: $(COMMON_OBJ) $(PROCESSES_OBJ)
 $(BUILD)/frogger-threads: $(COMMON_OBJ) $(THREADS_OBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -lpthread -o $@
 
-# -MMD writes the header dependencies of each object next to it.
+# -MMD writes the header dependencies next to each object
 $(BUILD)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
 
 -include $(COMMON_OBJ:.o=.d) $(PROCESSES_OBJ:.o=.d) $(THREADS_OBJ:.o=.d)
 
-# Each sanitizer is a full build in its own directory. -O1 keeps the stack traces readable.
+# one full build for each sanitizer with -O1 for readable stack traces
 SANITIZER_CFLAGS = -O1 -g -fno-omit-frame-pointer
 
 asan:
 	$(MAKE) all BUILD=$(BUILD)/asan CFLAGS="$(SANITIZER_CFLAGS) -fsanitize=address -fsanitize-recover=address"
 
-# bounds-strict also checks the arrays inside a structure.
+# bounds-strict checks the arrays inside a structure too
 ubsan:
 	$(MAKE) all BUILD=$(BUILD)/ubsan CFLAGS="$(SANITIZER_CFLAGS) -fsanitize=undefined -fsanitize=bounds-strict"
 

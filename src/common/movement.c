@@ -1,9 +1,9 @@
 #include "game.h"
 
 /**
- * @brief Moves a crocodile one step in its direction
+ * @brief moves a crocodile one step in its direction
  * 
- * @param crocodile The crocodile
+ * @param crocodile the crocodile
  */
 void move_crocodile(struct entity *crocodile)
 {
@@ -16,10 +16,10 @@ void move_crocodile(struct entity *crocodile)
 
 
 /**
- * @brief Moves the frog one step, if the key is an arrow
+ * @brief moves the frog one step if the key is an arrow
  * 
- * @param entity The frog
- * @param key The key pressed
+ * @param entity the frog
+ * @param key the key pressed
  */
 void move_frog(struct entity *entity, int key)
 {
@@ -46,24 +46,24 @@ void move_frog(struct entity *entity, int key)
 
 
 /**
- * @brief Moves the frog or its projectile one step up
+ * @brief moves the frog or its projectile one step up
  * 
- * @param entity The entity to move
+ * @param entity the entity to move
  */
 void move_up(struct entity *entity)
 {
 
-  /* the frog's projectile */
+  /* frog projectile */
   if (entity->id == ID_FROG_PROJECTILE) {
     if (entity->y == 5)
-      entity->y = HIDE;                                       /* end of its flight */
+      entity->y = HIDE;                                       /* end of the flight */
     else if (entity->y > 5)
       entity->y -= PROJECTILE_STEP_Y;
   } 
-  /* the frog */
+  /* frog */
   else{
     
-    /* a wall between two dens: cancel the step */
+    /* wall between two dens - step is cancelled */
     if (entity->y - STEP_Y < 5 && ((entity->x >= 1 && entity->x <= 10) || (entity->x + 3 >= 1 && entity->x + 3 <= 10)))
       entity->y += STEP_Y;
     if (entity->y - STEP_Y < 5 && ((entity->x >= 21 && entity->x <= 35) || (entity->x + 3 >= 21 && entity->x + 3 <= 35)))
@@ -77,7 +77,7 @@ void move_up(struct entity *entity)
     if (entity->y - STEP_Y < 5 && ((entity->x >= 121 && entity->x <= 130) || (entity->x + 3 >= 121 && entity->x + 3 <= 130)))
       entity->y += STEP_Y;
 
-    /* not past the top border */
+    /* stop at the top border */
     if (entity->y - SPRITE_HEIGHT - STEP_Y < 0 || (entity->y > 0 && entity->y - 1 != 0)) {
       entity->y = (entity->y - STEP_Y < 0) ? 2 : entity->y - STEP_Y;
     }
@@ -87,20 +87,20 @@ void move_up(struct entity *entity)
 
 
 /**
- * @brief Moves the frog or a plant's projectile one step down
+ * @brief moves the frog or a plant projectile one step down
  * 
- * @param entity The entity to move
+ * @param entity the entity to move
  */
 void move_down(struct entity *entity)
 {
-  /* a plant's projectile */
+  /* plant projectile */
   if (entity->id >= ID_PLANT_PROJECTILE_1 && entity->id <= ID_PLANT_PROJECTILE_3) {
     if (entity->y == Y_PLAYGROUND)
-      entity->y = HIDE;                                         /* end of its flight */
+      entity->y = HIDE;                                         /* end of the flight */
     else if (entity->y < Y_PLAYGROUND)
       entity->y += PROJECTILE_STEP_Y;
   } 
-  /* the frog */
+  /* frog */
   else {
     if (entity->y + SPRITE_HEIGHT > MAXY)
       entity->y = Y_PLAYGROUND - SPRITE_HEIGHT;                 /* back inside the window */
@@ -112,13 +112,13 @@ void move_down(struct entity *entity)
 
 
 /**
- * @brief Moves an entity one step right
+ * @brief moves an entity one step right
  * 
- * @param entity The entity to move
+ * @param entity the entity to move
  */
 void move_right(struct entity *entity)
 {
-  /* too far right: back inside the window */
+  /* too far right - back inside the window */
   if (entity->x + FROG_WIDTH + STEP_X > X_PLAYGROUND-STEP_X){
     entity->x = X_PLAYGROUND - FROG_WIDTH;
   }
@@ -133,14 +133,14 @@ void move_right(struct entity *entity)
 
 
 /**
- * @brief Moves an entity one step left
+ * @brief moves an entity one step left
  * 
- * @param entity The entity to move
+ * @param entity the entity to move
  */
 void move_left(struct entity *entity) {
-    /* the frog, if it stays inside the window */
+    /* frog if it stays inside the window */
     if ((entity->id == ID_FROG && entity->x > 1 && entity->x - STEP_X != 2) || 
-      /* any other entity, up to the border */
+      /* other entities up to the border */
       (entity->id != ID_FROG && entity->x > LEFT_BORDER)) 
     {
       entity->x -= STEP_X;

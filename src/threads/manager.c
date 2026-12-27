@@ -1,6 +1,6 @@
 #include "threads.h"
 
-/* Described in threads.h. */
+/* described in threads.h */
 struct entity entity_buffer[BUFFER_SIZE];
 int count;
 int in;
@@ -22,7 +22,7 @@ atomic_int time_left;
 
 
 /**
- * @brief Does nothing: the threads end with the process
+ * @brief does nothing - the threads end with the process
  */
 void stop_entities(void) {
 }
@@ -30,7 +30,7 @@ void stop_entities(void) {
 
 
 /**
- * @brief Blocks or unblocks SIGWINCH in the calling thread
+ * @brief blocks or unblocks SIGWINCH in the calling thread
  * 
  * @param how SIG_BLOCK or SIG_UNBLOCK
  */
@@ -38,7 +38,7 @@ void mask_sigwinch(int how) {
 
   sigset_t set;
 
-  /* Valid set and how: these calls cannot fail. */
+  /* valid arguments - these calls cannot fail */
   (void)sigemptyset(&set);
   (void)sigaddset(&set, SIGWINCH);
   (void)pthread_sigmask(how, &set, NULL);
@@ -47,14 +47,14 @@ void mask_sigwinch(int how) {
 
 
 /**
- * @brief Prints the error returned by a pthread function, if any
+ * @brief prints the error of a pthread function if any
  * 
- * @param error The value returned, 0 for no error
- * @param message Prefix of the message
+ * @param error returned value - 0 for no error
+ * @param message prefix of the message
  */
 static void report_pthread_error(int error, const char *message) {
 
-  /* pthread functions return the error code instead of setting errno. */
+  /* pthread functions return the error code and do not set errno */
   if (error != 0) {
     errno = error;
     perror(message);
@@ -64,10 +64,10 @@ static void report_pthread_error(int error, const char *message) {
 
 
 /**
- * @brief Prints the error returned by a pthread function, if any, and ends the program
+ * @brief prints the error of a pthread function if any and ends the program
  * 
- * @param error The value returned, 0 for no error
- * @param message Prefix of the message
+ * @param error returned value - 0 for no error
+ * @param message prefix of the message
  */
 static void exit_on_pthread_error(int error, const char *message) {
 
@@ -80,9 +80,9 @@ static void exit_on_pthread_error(int error, const char *message) {
 
 
 /**
- * @brief Locks a mutex. Ends the program if the mutex is not valid
+ * @brief locks a mutex - ends the program if the mutex is not valid
  * 
- * @param mutex The mutex
+ * @param mutex the mutex
  */
 void lock_mutex(pthread_mutex_t *mutex) {
   exit_on_pthread_error(pthread_mutex_lock(mutex), "pthread_mutex_lock");
@@ -91,9 +91,9 @@ void lock_mutex(pthread_mutex_t *mutex) {
 
 
 /**
- * @brief Unlocks a mutex. Ends the program if the mutex is not valid
+ * @brief unlocks a mutex - ends the program if the mutex is not valid
  * 
- * @param mutex The mutex
+ * @param mutex the mutex
  */
 void unlock_mutex(pthread_mutex_t *mutex) {
   exit_on_pthread_error(pthread_mutex_unlock(mutex), "pthread_mutex_unlock");
@@ -102,11 +102,11 @@ void unlock_mutex(pthread_mutex_t *mutex) {
 
 
 /**
- * @brief Plays a round: creates the threads, waits for the control thread and stops the others
+ * @brief plays a round - creates the threads - waits for the control thread - stops the others
  * 
- * @param player_info State of the player
- * @param info_win The info bar
- * @param game_box The game area
+ * @param player_info state of the player
+ * @param info_win the info bar
+ * @param game_box the game area
  */
 void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box) {
 
@@ -115,11 +115,11 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
   struct crocodile_args crocodiles[8];
   struct control_args control = { player_info, info_win, game_box };
   
-  /* Only run_control takes SIGWINCH: the threads created here inherit it blocked. */
+  /* SIGWINCH only for run_control - inherited as blocked by the new threads */
   mask_sigwinch(SIG_BLOCK);
 
   srand(time(NULL));
-  int even_direction=(rand()%2)+1;                        /* DIRECTION_RIGHT is 1, DIRECTION_LEFT is 2 */
+  int even_direction=(rand()%2)+1;                        /* direction of the even lanes - 1 right - 2 left */
 
   init_thread_data();
 
@@ -159,27 +159,27 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
       }
     }
 
-    /* Joinable threads, not joined yet: join and cancel cannot fail. */
-    (void)pthread_join(threads[THREAD_COUNT-1], NULL);  /* the round lasts as long as the control thread */
+    /* threads not joined yet - join and cancel cannot fail */
+    (void)pthread_join(threads[THREAD_COUNT-1], NULL);  /* the control thread ends the round */
     for (int i = 0; i < THREAD_COUNT-1; i++) {
       (void)pthread_cancel(threads[i]);
     }
 
-    /* Cancellation is deferred: wait for the threads before destroying what they use. */
+    /* deferred cancellation - join before destroying the shared data */
     for (int i = 0; i < THREAD_COUNT-1; i++) {
       report_pthread_error(pthread_join(threads[i], NULL), "pthread_join");
     }
 
-    /* Projectiles last, when no thread can create them. One may be waiting on a full buffer. */
+    /* projectiles last - no thread can create new ones - some may wait on a full buffer */
     for (int i = 0; i < PROJECTILE_COUNT; i++) {
       if (projectile_joinable[i]) {
-        (void)pthread_cancel(projectile_threads[i]);  /* not joined yet: cannot fail */
+        (void)pthread_cancel(projectile_threads[i]);  /* not joined yet - cannot fail */
         report_pthread_error(pthread_join(projectile_threads[i], NULL), "pthread_join projectile");
         projectile_joinable[i]=false;
       }
     }
 
-    /* No thread of the round is left: SIGWINCH comes back to this thread. */
+    /* round threads all ended - SIGWINCH back to this thread */
     mask_sigwinch(SIG_UNBLOCK);
 
     report_pthread_error(pthread_mutex_destroy(&mutex), "pthread_mutex_destroy");
@@ -197,7 +197,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
 
 
 /**
- * @brief Sets the data the threads share
+ * @brief initializes the data shared by the threads
  */
 void init_thread_data(){
 
@@ -209,7 +209,7 @@ void init_thread_data(){
   /* no projectile to join yet */
   memset(projectile_joinable, 0, sizeof(projectile_joinable));
 
-  /* set before the threads exist: pthread_create makes it visible to all of them */
+  /* set before pthread_create - visible to all the threads */
   struct collision_signals signals;
   init_collision_signals(&signals);
   publish_signals(&signals);
@@ -231,13 +231,13 @@ void init_thread_data(){
 
 
 /**
- * @brief Waits on a semaphore, also when a signal interrupts the wait
+ * @brief waits on a semaphore - retries if interrupted by a signal
  * 
- * @param semaphore The semaphore
+ * @param semaphore the semaphore
  */
 static void wait_semaphore(sem_t *semaphore) {
 
-  /* Interrupted by a signal: wait again. */
+  /* interrupted by a signal - wait again */
   while (sem_wait(semaphore) < 0) {
     if (errno != EINTR) {
       perror("sem_wait");
@@ -249,9 +249,9 @@ static void wait_semaphore(sem_t *semaphore) {
 
 
 /**
- * @brief Increments a semaphore. Ends the program if the semaphore is not valid
+ * @brief increments a semaphore - ends the program if the semaphore is not valid
  * 
- * @param semaphore The semaphore
+ * @param semaphore the semaphore
  */
 static void post_semaphore(sem_t *semaphore) {
 
@@ -264,9 +264,9 @@ static void post_semaphore(sem_t *semaphore) {
 
 
 /**
- * @brief Puts an entity in the shared buffer. Waits if the buffer is full
+ * @brief puts an entity in the shared buffer - waits if the buffer is full
  * 
- * @param entity The entity
+ * @param entity the entity
  */
 void buffer_put(struct entity entity){
   
@@ -284,9 +284,9 @@ void buffer_put(struct entity entity){
 
 
 /**
- * @brief Takes an entity from the shared buffer. Waits if the buffer is empty
+ * @brief takes an entity from the shared buffer - waits if the buffer is empty
  * 
- * @param entity Where the entity is written
+ * @param entity where the entity is written
  */
 void buffer_get(struct entity *entity){
   
@@ -304,9 +304,9 @@ void buffer_get(struct entity *entity){
 
 
 /**
- * @brief Publishes the signals the entity threads read, one atomic write per field
+ * @brief publishes the signals read by the entity threads - one atomic write per field
  * 
- * @param signals The copy run_control works on
+ * @param signals private copy of run_control
  */
 void publish_signals(const struct collision_signals *signals) {
 
@@ -320,7 +320,7 @@ void publish_signals(const struct collision_signals *signals) {
 
 
 /**
- * @brief Pauses the round, or starts it again
+ * @brief pauses or resumes the round
  */
 void toggle_pause() {
 

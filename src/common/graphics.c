@@ -1,11 +1,11 @@
 #include "game.h"
 
 /**
- * @brief Draws the game area or one of the screens
+ * @brief draws the game area or one of the screens
  * 
- * @param window The window to draw in
- * @param background Name of the background
- * @param closed_dens 1 for each den to close, NULL for a screen
+ * @param window the window to draw in
+ * @param background name of the background
+ * @param closed_dens 1 for each den to close - NULL for a screen
  */
 void draw_background(WINDOW* window, char *background, int closed_dens[5]){        
   
@@ -131,7 +131,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     box(window, 0, 0);
     wrefresh(window);
   }  
-  /* the frog is dead */
+  /* frog dead screen */
   else if(strcmp(background, "frog_dead")==0){
     y=10; x=37;
     do{
@@ -143,7 +143,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     box(window, 0, 0);
     wrefresh(window);
   } 
-  /* the time is over */
+  /* time over screen */
   else if(strcmp(background, "time_over")==0){
     y=10; x=35;
     do{
@@ -155,7 +155,7 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
     box(window, 0, 0);
     wrefresh(window);
   } 
-  /* a den has been reached */
+  /* den reached screen */
   else if(strcmp(background, "den_reached")==0){
     y=10; x=43;
     do{
@@ -172,11 +172,11 @@ void draw_background(WINDOW* window, char *background, int closed_dens[5]){
 
 
 /**
- * @brief Draws the info bar
+ * @brief draws the info bar
  * 
- * @param window The window to draw in
- * @param player_info State of the player
- * @param notice Extra line of the bar, NULL for none
+ * @param window the window to draw in
+ * @param player_info state of the player
+ * @param notice extra line of the bar or NULL
  */
 void draw_info(WINDOW* window, struct game_info player_info, const struct notice *notice){
 
@@ -190,7 +190,7 @@ void draw_info(WINDOW* window, struct game_info player_info, const struct notice
   int bar_length = (int)((player_info.time_left/ONE_SECOND) * 115 / ROUND_SECONDS);
   int color;
   for (int i = 0; i < bar_length; i++) {
-    /* green, yellow from half of the time, red from a quarter */
+    /* green - yellow from half of the time - red from a quarter */
     if(player_info.time_left/ONE_SECOND > ROUND_SECONDS/2) 
       color=1;
     if((player_info.time_left/ONE_SECOND <=  ROUND_SECONDS/2))
@@ -238,10 +238,10 @@ void draw_info(WINDOW* window, struct game_info player_info, const struct notice
 
 
 /**
- * @brief Draws the sprite of an entity
+ * @brief draws the sprite of an entity
  * 
- * @param window The window to draw in
- * @param entity The entity
+ * @param window the window to draw in
+ * @param entity the entity
  */
 void draw_sprite(WINDOW* window, struct entity entity){
 
@@ -326,7 +326,7 @@ void draw_sprite(WINDOW* window, struct entity entity){
       wattroff(window,A_REVERSE);
       break;
 
-    /* a diving crocodile blinks between its sprite and this blank */
+    /* blank of a diving crocodile */
     case ID_BLANK:
       wattron(window, COLOR_PAIR(4));
       mvwprintw(window, y, x, "               ");
@@ -343,10 +343,10 @@ void draw_sprite(WINDOW* window, struct entity entity){
 
 
 /**
- * @brief Restores the size of the windows when the terminal is large enough again
+ * @brief restores the size of the windows when the terminal is large enough again
  * 
- * @param info_win The info bar
- * @param game_box The game area
+ * @param info_win the info bar
+ * @param game_box the game area
  */
 void restore_windows(WINDOW* info_win, WINDOW* game_box){
 
@@ -355,7 +355,7 @@ void restore_windows(WINDOW* info_win, WINDOW* game_box){
   if (getmaxy(info_win) == MAXY && getmaxx(info_win) == MAXX && getmaxy(game_box) == MAXY-4 && getmaxx(game_box) == MAXX)
     return;
 
-  /* ncurses does not regrow game_box after a shrink. clear() wipes what is left outside. */
+  /* ncurses does not enlarge game_box after a shrink - clear wipes the leftovers outside */
   if (wresize(info_win, MAXY, MAXX) == OK && wresize(game_box, MAXY-4, MAXX) == OK) {
     clear();
     refresh();
@@ -365,13 +365,13 @@ void restore_windows(WINDOW* info_win, WINDOW* game_box){
 
 
 /**
- * @brief Draws the info bar, the game area and the entities
+ * @brief draws info bar - game area - entities
  * 
- * @param info_win The info bar
- * @param game_box The game area
- * @param entities The entities
- * @param player_info State of the player
- * @param notice Extra line of the info bar, NULL for none
+ * @param info_win the info bar
+ * @param game_box the game area
+ * @param entities the entities
+ * @param player_info state of the player
+ * @param notice extra line of the info bar or NULL
  */
 void draw_frame(WINDOW* info_win, WINDOW* game_box, struct entity entities[ENTITY_COUNT], struct game_info player_info, const struct notice *notice){
   restore_windows(info_win, game_box);
@@ -382,7 +382,7 @@ void draw_frame(WINDOW* info_win, WINDOW* game_box, struct entity entities[ENTIT
   draw_background(game_box, "playground", player_info.closed_dens);
   
   for (int index = ENTITY_COUNT-1; index >= 0; index--)      
-    draw_sprite(game_box, entities[index]);                   /* the frog is the last, so it is on top */
+    draw_sprite(game_box, entities[index]);                   /* frog drawn last to stay on top */
 
   box(game_box, 0, 0);
   wrefresh(game_box);
@@ -391,11 +391,11 @@ void draw_frame(WINDOW* info_win, WINDOW* game_box, struct entity entities[ENTIT
 
 
 /**
- * @brief Shows why the round has ended
+ * @brief shows why the round has ended
  * 
- * @param info_win The info bar
- * @param game_box The game area
- * @param player_info State of the player
+ * @param info_win the info bar
+ * @param game_box the game area
+ * @param player_info state of the player
  */
 void draw_round_end(WINDOW* info_win, WINDOW* game_box, struct game_info player_info){
   
@@ -418,10 +418,10 @@ void draw_round_end(WINDOW* info_win, WINDOW* game_box, struct game_info player_
 
 
 /**
- * @brief Shows the victory or the defeat screen, with the score
+ * @brief shows the victory or the defeat screen with the score
  * 
- * @param window The window to draw in
- * @param player_info State of the player
+ * @param window the window to draw in
+ * @param player_info state of the player
  */
 void draw_game_end(WINDOW* window, struct game_info player_info){
 
@@ -441,13 +441,13 @@ void draw_game_end(WINDOW* window, struct game_info player_info){
 
 
 /**
- * @brief Defines the colors of the game
+ * @brief defines the colors of the game
  */
 void init_colors(){
   start_color();
 
   init_color(COLOR_BLACK, 0, 0, 0);
-  init_color(CUSTOM_BROWN, 300, 150, 60);           /* red, green and blue, from 0 to 1000 */
+  init_color(CUSTOM_BROWN, 300, 150, 60);           /* red green blue - from 0 to 1000 */
 
   init_pair(1, COLOR_GREEN, COLOR_BLACK);
   init_pair(2, COLOR_YELLOW, COLOR_BLACK);
@@ -459,9 +459,9 @@ void init_colors(){
 }
 
 
-/* ----- Sprites ----- */
+/* ----- sprites ----- */
 
-/* LIFE_WIDTH columns, plus the string terminator. */
+/* LIFE_WIDTH columns + string terminator */
 char life_sprite[LIFE_WIDTH + 1]= "<3";                                                 
 
 char welcome_screen[Y_PLAYGROUND][X_PLAYGROUND]={    " _____   ____     ___     ____    ____   _____   ____",

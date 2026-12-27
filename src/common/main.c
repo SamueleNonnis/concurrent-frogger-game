@@ -2,11 +2,11 @@
 
 int main(){
 
-    /* No key yet: the loop tests it before the first getch. */
+    /* the loop tests the presence of the key before the first getch */
     int key = ERR;
     struct game_info player_info;
     
-    install_signal_handler();                                       /* before initscr, which takes the terminal */
+    install_signal_handler();                                       /* before initscr takes the terminal */
     initscr();
     init_colors();
     noecho();
@@ -28,7 +28,7 @@ int main(){
         restore_windows(info_win, game_box);
         draw_background(game_box, "welcome", NULL);
         
-        /* Drop keys pressed during the end of game screen. Cannot fail after initscr. */
+        /* drop the keys pressed during the end of game screen - cannot fail */
         (void)flushinp();
         key = getch();
 
@@ -38,16 +38,16 @@ int main(){
 
                 init_round_end(&player_info.round_end);
                 
-                /* Drop keys pressed while no frog was reading. Cannot fail after initscr. */
+                /* drop the keys pressed before the round - cannot fail */
                 (void)flushinp();
-                run_round(&player_info, info_win, game_box);        /* each version has its own, with processes or with threads */
+                run_round(&player_info, info_win, game_box);        /* processes or threads depending on the version */
 
                 update_lives_and_dens(&player_info);
 
                 draw_round_end(info_win, game_box, player_info);
             }   
 
-            /* no lives or no dens left: show the score, then the welcome screen again */
+            /* no lives or no dens left - final score then welcome screen */
             draw_game_end(game_box, player_info);
         }                              
     }

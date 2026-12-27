@@ -1,25 +1,25 @@
 #include "threads.h"
 
 /**
- * @brief A crocodile. There are 8 of them, one for each lane
+ * @brief crocodile thread - one for each of the 8 lanes
  * 
- * @param arg struct crocodile_args: the lane and the direction of the even lanes
+ * @param arg struct crocodile_args - lane and direction of the even lanes
  */
 void* run_crocodile(void* arg) {
 
     const struct crocodile_args *args = arg;
     int lane = args->lane;
     
-    srand((unsigned int)(uintptr_t)&arg);                                   /* the seed is the address of the parameter */
+    srand((unsigned int)(uintptr_t)&arg);                                   /* seed from the address of the parameter */
                                                  
     struct entity crocodile;
     bool diving=false;                                                      /* true while it dives */
-    int i=0, delay;                                                         /* step of the dive, and wait between two moves */
+    int i=0, delay;                                                         /* dive step and delay between two moves */
 
     init_crocodile_delay(&delay, lane);
     init_crocodile(&crocodile, lane, args->even_direction);
         
-    int crocodile_id=crocodile.id;                                          /* the id it takes back after a blink */
+    int crocodile_id=crocodile.id;                                          /* id restored after a blink */
     
     buffer_put(crocodile);
                 
@@ -38,7 +38,7 @@ void* run_crocodile(void* arg) {
             if(published.carrier_lane==lane){                               /* the frog is on this crocodile */
                 lock_mutex(&frog_mutex);
                 
-                if(crocodile.direction==DIRECTION_RIGHT)                    /* the frog moves with it */
+                if(crocodile.direction==DIRECTION_RIGHT)                    /* the frog moves with the crocodile */
                     move_right(&frog);
                 else
                     move_left(&frog);
@@ -57,16 +57,16 @@ void* run_crocodile(void* arg) {
 
 
 /**
- * @brief Reads a key from the terminal: one byte, like wgetch without keypad
+ * @brief reads a key from the terminal - one byte like wgetch without keypad
  * 
- * @return The byte read, or ERR
+ * @return byte read or ERR
  */
 static int read_key(void) {
 
     unsigned char key;
     ssize_t bytes_read;
 
-    /* A signal arriving during the read is not an error: read again. */
+    /* interrupted by a signal - read again */
     do {
         bytes_read = read(STDIN_FILENO, &key, 1);
     } while (bytes_read < 0 && errno == EINTR);
@@ -77,13 +77,13 @@ static int read_key(void) {
 
 
 /**
- * @brief The frog
+ * @brief frog thread
  * 
- * @param arg Not used
+ * @param arg not used
  */
 void* run_frog(void* arg) {
 
-    (void)arg;  /* unused: the signature is the one pthread_create wants */
+    (void)arg;  /* unused - required by pthread_create */
 
     int key;
 
@@ -95,7 +95,7 @@ void* run_frog(void* arg) {
 
     while(1) {   
         
-        /* The frog reads the terminal itself: only run_control draws with ncurses. */
+        /* read from the terminal - only run_control uses ncurses */
         key = read_key();
 
         if (key == PAUSE)
@@ -108,17 +108,17 @@ void* run_frog(void* arg) {
         unlock_mutex(&frog_mutex);
         
         if(key==SPACE && projectile_active[0]==false){                      /* one projectile at a time */
-            /* the last projectile of the slot has ended, but nobody has joined it */
+            /* last projectile of the slot ended but not joined yet */
             if(projectile_joinable[0])
-                (void)pthread_join(projectile_threads[0], NULL);            /* never joined before: cannot fail */
+                (void)pthread_join(projectile_threads[0], NULL);            /* never joined before - cannot fail */
 
-            /* written before pthread_create, so the new thread sees them */
+            /* written before pthread_create - visible to the new thread */
             lock_mutex(&frog_mutex);
             shooters[0]=frog;
             unlock_mutex(&frog_mutex);
             projectile_active[0]=true;
 
-            /* a failed creation leaves no thread to join */
+            /* creation failed - no thread to join */
             if(pthread_create(&projectile_threads[0], NULL, run_projectile, &shooters[0]) == 0)
                 projectile_joinable[0]=true;
             else{
@@ -132,17 +132,17 @@ void* run_frog(void* arg) {
 
 
 /**
- * @brief A plant. There are 3 of them
+ * @brief plant thread - one for each of the 3 plants
  * 
- * @param arg Index of the thread, 9 to 11: the id of the plant is 2 more
+ * @param arg thread index from 9 to 11 - plant id is index + 2
  */
 void* run_plant(void* arg) {
     
-    srand((unsigned int)(uintptr_t)&arg);                                   /* the seed is the address of the parameter */
+    srand((unsigned int)(uintptr_t)&arg);                                   /* seed from the address of the parameter */
 
     struct entity plant;
     int plant_id = (*((int *) arg))+2;
-    int shot_delay=(rand()%PLANT_SHOT_DELAY_RANGE)+PLANT_SHOT_DELAY_MIN;    /* wait before each shot, in milliseconds */
+    int shot_delay=(rand()%PLANT_SHOT_DELAY_RANGE)+PLANT_SHOT_DELAY_MIN;    /* delay before each shot in ms */
     int waited=0;                                                           /* ms since the last projectile ended */
     
     projectile_active[plant_id-10]=false;
@@ -159,30 +159,30 @@ void* run_plant(void* arg) {
 
         buffer_put(plant);
 
-        /* run_control clears the signal when it sees the plant hidden. */
+        /* signal cleared by run_control when the plant is hidden */
         if(published.killed_plant_id==plant_id){
             
             plant.x=HIDE;
             
             buffer_put(plant);
             
-            init_plant(&plant, plant_id);                                       /* the next plant, at another point */
+            init_plant(&plant, plant_id);                                       /* new plant at another point */
             
-            napms((rand()%PLANT_RESPAWN_DELAY_RANGE)+PLANT_RESPAWN_DELAY_MIN);  /* random wait before it shows up */
+            napms((rand()%PLANT_RESPAWN_DELAY_RANGE)+PLANT_RESPAWN_DELAY_MIN);  /* random delay before the respawn */
         }
         
-        /* The plant waits its interval before every shot, counted from the end of the previous one. */
+        /* delay before every shot - counted from the end of the previous projectile */
         if(projectile_active[plant_id-10])
             waited=0;
         else if(waited < shot_delay)
             waited+=PLANT_UPDATE_DELAY;
         else{
             waited=0;
-            /* as for the frog: join the last projectile of the slot */
+            /* join the last projectile of the slot */
             if(projectile_joinable[plant_id-10])
-                (void)pthread_join(projectile_threads[plant_id-10], NULL);  /* never joined before: cannot fail */
+                (void)pthread_join(projectile_threads[plant_id-10], NULL);  /* never joined before - cannot fail */
 
-            /* written before pthread_create, so the new thread sees them */
+            /* written before pthread_create - visible to the new thread */
             shooters[plant_id-10]=plant;
             projectile_active[plant_id-10]=true;
 
@@ -201,9 +201,9 @@ void* run_plant(void* arg) {
 
 
 /**
- * @brief A projectile, created by the frog or by a plant. It ends when it leaves the map or hits something
+ * @brief projectile thread - created by the frog or by a plant - ends out of the map or after a hit
  * 
- * @param arg struct entity: the entity that fires
+ * @param arg struct entity - entity that fires
  */
 void* run_projectile(void* arg) {
 
@@ -217,7 +217,7 @@ void* run_projectile(void* arg) {
         projectile_slot=0;
     else if(shooter.id >= ID_PLANT_1 && shooter.id<= ID_PLANT_3)
         projectile_slot=shooter.id-10;
-    /* unknown shooter: no slot to use */
+    /* unknown shooter - no slot to use */
     else
         return NULL;
 
@@ -228,7 +228,7 @@ void* run_projectile(void* arg) {
             sleep(1);
         }
 
-        /* out of the map, it has hit something, or the round is over */
+        /* out of the map or something hit or round over */
         if((projectile.y==HIDE) || (round_over==true) || (published.stop_frog_projectile && projectile.id==ID_FROG_PROJECTILE) || (published.collided_projectile_id == projectile.id)){
             
             projectile.y=HIDE;
@@ -237,9 +237,9 @@ void* run_projectile(void* arg) {
             pthread_exit(NULL);
         }
         else if(projectile.id == ID_FROG_PROJECTILE)
-	        move_up(&projectile);                                           /* the frog's goes up */
+	        move_up(&projectile);                                           /* the frog projectile goes up */
         else 
-            move_down(&projectile);                                         /* a plant's goes down */
+            move_down(&projectile);                                         /* a plant projectile goes down */
         
         buffer_put(projectile);
 
@@ -250,13 +250,13 @@ void* run_projectile(void* arg) {
 
 
 /**
- * @brief The timer of the round
+ * @brief timer thread
  * 
- * @param arg Not used
+ * @param arg not used
  */
 void* run_timer(void* arg) {
 
-    (void)arg;  /* unused: the signature is the one pthread_create wants */
+    (void)arg;  /* unused - required by pthread_create */
 
     while (time_left>0)
     {
@@ -269,30 +269,30 @@ void* run_timer(void* arg) {
         time_left-=ONE_SECOND;
     }
 
-    /* A thread entry function must return a value on every path. */
+    /* return value required by pthread_create */
     return NULL;
 }
 
 
 
 /**
- * @brief The control thread: keeps the positions, finds the collisions, draws, and ends the round
+ * @brief control thread - updates positions and collisions - draws the game - ends the round
  * 
- * @param arg struct control_args: the state of the player and the windows
+ * @param arg struct control_args - player state and windows
  */
 void* run_control(void* arg) {
 
     const struct control_args *args = arg;
     struct game_info *player_info = args->player_info;
     struct entity entities[ENTITY_COUNT];
-    struct entity received;                                                 /* the last position taken from the buffer */
-    struct collision_signals signals;                                       /* own copy: the entity threads read published */
+    struct entity received;                                                 /* last position read from the buffer */
+    struct collision_signals signals;                                       /* private copy - the entity threads read published */
 
-    /* The line of the info bar about the pause key: yellow while playing, green while paused. */
+    /* pause line of the info bar - yellow while playing - green while paused */
     static const struct notice pause_notice = { "[PRESS <P> TO PAUSE   THE GAME]", 2 };
     static const struct notice restart_notice = { "[PRESS <P> TO RESTART THE GAME]", 1 };
 
-    /* The thread that draws with ncurses is the only one that takes SIGWINCH. */
+    /* SIGWINCH only for the thread that draws */
     mask_sigwinch(SIG_UNBLOCK);
 
     init_entities(entities);
@@ -311,14 +311,14 @@ void* run_control(void* arg) {
 
         handle_collisions(entities, &signals, player_info);
 
-        publish_signals(&signals);                                          /* once per update, before drawing */
+        publish_signals(&signals);                                          /* once per update before drawing */
          
         draw_frame(args->info_win, args->game_box, entities, *player_info, pause_flag ? &restart_notice : &pause_notice);
 
         int outcome=check_round_end(*player_info, signals);
         if(outcome!=ROUND_RUNNING){
             set_round_outcome(&player_info->round_end, outcome);
-            round_over=true;                                                /* the projectiles stop too */
+            round_over=true;                                                /* stops the projectiles too */
             pthread_exit(NULL);
         }
     }

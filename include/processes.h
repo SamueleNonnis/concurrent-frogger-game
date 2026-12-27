@@ -6,12 +6,12 @@
 #include <fcntl.h>
 #include <sys/prctl.h>
 
-#define PROCESS_COUNT 14            /* children started by run_round: frog, 8 crocodiles, 3 plants, timer, control */
+#define PROCESS_COUNT 14            /* frog + 8 crocodiles + 3 plants + timer + control */
 
 
-/* ----- Functions ----- */
+/* ----- functions ----- */
 
-/* --- Entity processes --- */
+/* --- entity processes --- */
 void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *keyboard);
 void run_crocodile(int w_fd_entities, int w_fd_carried, int r_fd_signals, int lane, int even_direction);
 void run_plant(int w_fd_entities, int r_fd_signals, int plant_id);
@@ -20,12 +20,12 @@ void run_timer(int w_fd_timer);
 void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct game_info *player_info, WINDOW *info_win, WINDOW *game_box);
 
 
-/* --- Round --- */
+/* --- round --- */
 void save_round_data(struct game_info *player_info, int outcome);
 void load_round_data(struct game_info *player_info);
 
 
-/* --- Pipes --- */
+/* --- pipes --- */
 bool read_pipe(int fd, void *buffer, size_t size);
 void write_pipe(int fd, const void *buffer, size_t size);
 

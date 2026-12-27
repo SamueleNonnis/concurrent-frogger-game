@@ -1,34 +1,34 @@
 #include "processes.h"
 
 /**
- * @brief A crocodile. There are 8 of them, one for each lane
+ * @brief crocodile process - one for each of the 8 lanes
  * 
- * @param w_fd_entities Pipe of the positions, to write
- * @param w_fd_carried Pipe of the carried frog, to write
- * @param r_fd_signals Pipe of the collision signals, to read
- * @param lane The lane, 1 to 8
- * @param even_direction Direction of the even lanes
+ * @param w_fd_entities write end of the positions pipe
+ * @param w_fd_carried write end of the carried frog pipe
+ * @param r_fd_signals read end of the collision signals pipe
+ * @param lane lane from 1 to 8
+ * @param even_direction direction of the even lanes
  */
 void run_crocodile(int w_fd_entities, int w_fd_carried, int r_fd_signals, int lane, int even_direction){
     
     srand(getpid());                                                        /* a different seed in each process */
-    struct entity crocodile, carried_frog;                                  /* the crocodile, and the frog it carries */
+    struct entity crocodile, carried_frog;                                  /* crocodile and carried frog */
     struct collision_signals signals;
     bool diving=false;                                                      /* true while it dives */
-    int i=0, delay;                                                         /* step of the dive, and wait between two moves */
+    int i=0, delay;                                                         /* dive step and delay between two moves */
 
     init_crocodile_delay(&delay, lane);
     init_crocodile(&crocodile, lane, even_direction);
     init_frog(&carried_frog);
     init_collision_signals(&signals);
         
-    int crocodile_id=crocodile.id;                                          /* the id it takes back after a blink */
+    int crocodile_id=crocodile.id;                                          /* id restored after a blink */
         
     write_pipe(w_fd_entities,&crocodile,sizeof(crocodile));
     
     while(1) {
         if(!read_pipe(r_fd_signals,&signals,sizeof(signals)))
-            exit(0);                                                        /* the pipe is closed: the round is over */
+            exit(0);                                                        /* pipe closed - end of the round */
             
         if(signals.hit_enemy_lane==lane)
             convert_crocodile(&crocodile, &crocodile_id);
@@ -55,17 +55,16 @@ void run_crocodile(int w_fd_entities, int w_fd_carried, int r_fd_signals, int la
 
 
 /**
- * @brief Makes a projectile die with the process that created it
+ * @brief kills the projectile when its creator dies
  * 
- * A projectile is a grandchild of main, and the signal handler kills only the children.
- * prctl exists only on Linux
+ * the signal handler kills only the children of run_round - prctl is linux only
  * 
- * @param parent Pid of the creator, read before the fork
+ * @param parent pid of the creator read before the fork
  */
 static void die_with_parent(pid_t parent){
 
-    (void)prctl(PR_SET_PDEATHSIG, SIGKILL);  /* valid signal: cannot fail */
-    /* the creator died before prctl: no signal would arrive */
+    (void)prctl(PR_SET_PDEATHSIG, SIGKILL);  /* valid signal - cannot fail */
+    /* the creator died before prctl - no signal will arrive */
     if(getppid() != parent)
         _exit(0);
 }
@@ -73,22 +72,22 @@ static void die_with_parent(pid_t parent){
 
 
 /**
- * @brief The frog
+ * @brief frog process
  * 
- * @param w_fd_entities Pipe of the positions, to write
- * @param r_fd_signals Pipe of the collision signals, to read
- * @param r_fd_carried Pipe of the carried frog, to read
- * @param keyboard The pad the keys are read from
+ * @param w_fd_entities write end of the positions pipe
+ * @param r_fd_signals read end of the collision signals pipe
+ * @param r_fd_carried read end of the carried frog pipe
+ * @param keyboard pad used to read the keys
  */
 void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *keyboard){
 
-    struct entity frog, carried_frog;                                       /* the frog, and where a crocodile has carried it */
+    struct entity frog, carried_frog;                                       /* frog and its position when carried */
     struct collision_signals signals;
     
     int key;
 
-    pid_t projectile_pid = -1;                                              /* -1 when no projectile is in flight */
-    pid_t frog_pid = getpid();                                              /* the projectile compares it with its parent */
+    pid_t projectile_pid = -1;                                              /* -1 if no projectile is in flight */
+    pid_t frog_pid = getpid();                                              /* used by the projectile to check its parent */
 
     init_frog(&frog);
     init_frog(&carried_frog);
@@ -98,29 +97,29 @@ void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *key
 
     while(1) {
         if(!read_pipe(r_fd_signals,&signals,sizeof(signals)))
-            exit(0);                                                        /* the pipe is closed: the round is over */
+            exit(0);                                                        /* pipe closed - end of the round */
 
         if(signals.carrier_lane>0){                                         /* a crocodile carries the frog */
             if(read_pipe(r_fd_carried,&carried_frog,sizeof(carried_frog)))
                 frog.x=carried_frog.x;
         } 
         
-        /* wgetch never refreshes a pad, so reading keys draws nothing on the screen. */
+        /* wgetch on a pad does not refresh the screen */
         wtimeout(keyboard, 1);
         key = wgetch(keyboard);
         move_frog(&frog, key);
         write_pipe(w_fd_entities,&frog,sizeof(frog));
 
-        /* wait for the projectile if it has ended: waitpid returns 0 while it is running */
+        /* reap the projectile if it has ended - waitpid returns 0 while it runs */
         if(projectile_pid > 0 && waitpid(projectile_pid, NULL, WNOHANG) != 0)
             projectile_pid = -1;
 
         if(key==SPACE && projectile_pid < 0){                               /* one projectile at a time */
             projectile_pid=fork();
-            /* the projectile */
+            /* projectile */
             if(projectile_pid == 0){
                 die_with_parent(frog_pid);
-                run_projectile(w_fd_entities, r_fd_signals, frog, 0);       /* the frog fires at once */
+                run_projectile(w_fd_entities, r_fd_signals, frog, 0);       /* no delay for the frog */
             }
 
             else if(projectile_pid < 0 ){
@@ -134,20 +133,20 @@ void run_frog(int w_fd_entities, int r_fd_signals, int r_fd_carried, WINDOW *key
 
 
 /**
- * @brief A plant. There are 3 of them
+ * @brief plant process - one for each of the 3 plants
  * 
- * @param w_fd_entities Pipe of the positions, to write
- * @param r_fd_signals Pipe of the collision signals, to read
- * @param plant_id From ID_PLANT_1 to ID_PLANT_3
+ * @param w_fd_entities write end of the positions pipe
+ * @param r_fd_signals read end of the collision signals pipe
+ * @param plant_id from ID_PLANT_1 to ID_PLANT_3
  */
 void run_plant(int w_fd_entities, int r_fd_signals, int plant_id){
 
     srand(getpid());                                                        /* a different seed in each process */
     struct entity plant;
     struct collision_signals signals;
-    pid_t projectile_pid = -1;                                              /* -1 when no projectile is in flight */
-    pid_t plant_pid = getpid();                                             /* the projectile compares it with its parent */
-    int shot_delay=(rand()%PLANT_SHOT_DELAY_RANGE)+PLANT_SHOT_DELAY_MIN;    /* wait before each shot, in milliseconds */
+    pid_t projectile_pid = -1;                                              /* -1 if no projectile is in flight */
+    pid_t plant_pid = getpid();                                             /* used by the projectile to check its parent */
+    int shot_delay=(rand()%PLANT_SHOT_DELAY_RANGE)+PLANT_SHOT_DELAY_MIN;    /* delay before each shot in ms */
     
 
     init_plant(&plant, plant_id);
@@ -157,22 +156,22 @@ void run_plant(int w_fd_entities, int r_fd_signals, int plant_id){
     
     while(1){
         if(!read_pipe(r_fd_signals,&signals,sizeof(signals)))
-            exit(0);                                                            /* the pipe is closed: the round is over */
+            exit(0);                                                            /* pipe closed - end of the round */
         
-        if(signals.killed_plant_id==plant_id){                                  /* the frog has killed this plant */
+        if(signals.killed_plant_id==plant_id){                                  /* plant killed by the frog */
             plant.x=HIDE;
             write_pipe(w_fd_entities,&plant,sizeof(plant));
-            init_plant(&plant, plant_id);                                       /* the next plant, at another point */
-            napms((rand()%PLANT_RESPAWN_DELAY_RANGE)+PLANT_RESPAWN_DELAY_MIN);  /* random wait before it shows up */
+            init_plant(&plant, plant_id);                                       /* new plant at another point */
+            napms((rand()%PLANT_RESPAWN_DELAY_RANGE)+PLANT_RESPAWN_DELAY_MIN);  /* random delay before the respawn */
         }
 
-        /* as for the frog: wait for the projectile if it has ended */
+        /* reap the projectile if it has ended */
         if(projectile_pid > 0 && waitpid(projectile_pid, NULL, WNOHANG) != 0)
             projectile_pid = -1;
 
         if(projectile_pid < 0){                                             /* one projectile at a time */
             projectile_pid=fork();
-            /* the projectile */
+            /* projectile */
             if(projectile_pid == 0){
                 die_with_parent(plant_pid);
                 run_projectile(w_fd_entities, r_fd_signals, plant, shot_delay);
@@ -192,12 +191,12 @@ void run_plant(int w_fd_entities, int r_fd_signals, int plant_id){
 
 
 /**
- * @brief A projectile, created by the frog or by a plant. It ends when it leaves the map or hits something
+ * @brief projectile process - created by the frog or by a plant - ends out of the map or after a hit
  * 
- * @param w_fd_entities Pipe of the positions, to write
- * @param r_fd_signals Pipe of the collision signals, to read
- * @param shooter The entity that fires
- * @param shot_delay Wait before the shot, in milliseconds
+ * @param w_fd_entities write end of the positions pipe
+ * @param r_fd_signals read end of the collision signals pipe
+ * @param shooter entity that fires
+ * @param shot_delay delay before the shot in ms
  */
 void run_projectile(int w_fd_entities, int r_fd_signals, struct entity shooter, int shot_delay){
 
@@ -212,18 +211,18 @@ void run_projectile(int w_fd_entities, int r_fd_signals, struct entity shooter, 
     
     while(1) {
         if(!read_pipe(r_fd_signals,&signals,sizeof(signals)))
-            exit(0);                                                        /* the pipe is closed: the round is over */
+            exit(0);                                                        /* pipe closed - end of the round */
 
-        /* out of the map, or it has hit something */
+        /* out of the map or something hit */
         if((projectile.y==HIDE) || (signals.stop_frog_projectile && projectile.id==ID_FROG_PROJECTILE) || (signals.collided_projectile_id == projectile.id)){
             projectile.y=HIDE;
             write_pipe(w_fd_entities,&projectile,sizeof(projectile));
             exit(0);
         }
-        else if(projectile.id == ID_FROG_PROJECTILE)                        /* the frog's goes up */
+        else if(projectile.id == ID_FROG_PROJECTILE)                        /* the frog projectile goes up */
 	        move_up(&projectile);                                    
         else 
-            move_down(&projectile);                                         /* a plant's goes down */
+            move_down(&projectile);                                         /* a plant projectile goes down */
         
         write_pipe(w_fd_entities,&projectile,sizeof(projectile));
         napms(PROJECTILE_DELAY);
@@ -233,13 +232,13 @@ void run_projectile(int w_fd_entities, int r_fd_signals, struct entity shooter, 
 
 
 /**
- * @brief The timer of the round
+ * @brief timer process
  * 
- * @param w_fd_timer Pipe of the time left, to write
+ * @param w_fd_timer write end of the timer pipe
  */
 void run_timer(int w_fd_timer){
 
-    int time_left=ONE_SECOND*ROUND_SECONDS;                                 /* milliseconds */
+    int time_left=ONE_SECOND*ROUND_SECONDS;                                 /* in ms */
 
     while (time_left>0)
     {
@@ -247,21 +246,21 @@ void run_timer(int w_fd_timer){
         napms(ONE_SECOND);
         time_left-=ONE_SECOND;
     }
-    write_pipe(w_fd_timer,&time_left,sizeof(int));                          /* 0: the time is over */
+    write_pipe(w_fd_timer,&time_left,sizeof(int));                          /* 0 - time over */
     exit(0);
 }
 
 
 
 /**
- * @brief The control process: keeps the positions, finds the collisions, draws, and ends the round
+ * @brief control process - updates positions and collisions - draws the game - ends the round
  * 
- * @param w_fd_signals Pipe of the collision signals, to write
- * @param r_fd_entities Pipe of the positions, to read
- * @param r_fd_timer Pipe of the time left, to read
- * @param player_info State of the player
- * @param info_win The info bar
- * @param game_box The game area
+ * @param w_fd_signals write end of the collision signals pipe
+ * @param r_fd_entities read end of the positions pipe
+ * @param r_fd_timer read end of the timer pipe
+ * @param player_info state of the player
+ * @param info_win the info bar
+ * @param game_box the game area
  */
 void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct game_info *player_info, WINDOW *info_win, WINDOW *game_box){
 
@@ -271,8 +270,8 @@ void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct gam
     init_entities(entities);
     init_collision_signals(&signals);
 
-    struct entity received;                                                 /* the last position read from the pipe */
-    int time_received;                                                      /* the last time read from the pipe */
+    struct entity received;                                                 /* last position read from the pipe */
+    int time_received;                                                      /* last time read from the pipe */
     int outcome=ROUND_RUNNING;                                              /* how the round ended */
 
     while(outcome==ROUND_RUNNING){
@@ -292,7 +291,7 @@ void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct gam
         write_pipe(w_fd_signals,&signals,sizeof(signals));
     }
     
-    save_round_data(player_info, outcome);                                  /* the parent reads them when this process has ended */
+    save_round_data(player_info, outcome);                                  /* read by the parent at the end of the round */
     
     exit(0);
 }

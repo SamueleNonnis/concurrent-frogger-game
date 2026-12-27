@@ -1,15 +1,15 @@
 #include "processes.h"
 
-/* Pids of the round children, 0 for an empty slot. The signal handler reads them. */
+/* pids of the round children - 0 for an empty slot - read by the signal handler */
 static volatile sig_atomic_t round_children[PROCESS_COUNT];
 
 
 /**
- * @brief Kills the children of the round. The signal handler calls it: async-signal-safe calls only
+ * @brief kills the children of the round - only async-signal-safe calls
  */
 void stop_entities(void) {
 
-  /* Ctrl+C reaches the children too, a SIGTERM sent to the game does not. */
+  /* ctrl+c reaches the children too - a SIGTERM sent to the game does not */
   for (int i = 0; i < PROCESS_COUNT; i++)
     if (round_children[i] > 0)
       (void)kill((pid_t)round_children[i], SIGKILL);
@@ -18,13 +18,13 @@ void stop_entities(void) {
 
 
 /**
- * @brief Gives SIGINT and SIGTERM their default action back, in the children
+ * @brief restores the default action of SIGINT and SIGTERM in the children
  */
 static void restore_default_signals() {
 
   struct sigaction action;
 
-  /* Constant, valid arguments: these calls cannot fail. */
+  /* constant arguments - these calls cannot fail */
   action.sa_handler = SIG_DFL;
   (void)sigemptyset(&action.sa_mask);
   action.sa_flags = 0;
@@ -36,13 +36,13 @@ static void restore_default_signals() {
 
 
 /**
- * @brief Ignores SIGWINCH, in the frog process
+ * @brief ignores SIGWINCH in the frog process
  */
 static void ignore_resize() {
 
   struct sigaction action;
 
-  /* Constant, valid arguments: these calls cannot fail. */
+  /* constant arguments - these calls cannot fail */
   action.sa_handler = SIG_IGN;
   (void)sigemptyset(&action.sa_mask);
   action.sa_flags = 0;
@@ -53,14 +53,14 @@ static void ignore_resize() {
 
 
 /**
- * @brief Waits for a child, also when a signal interrupts the wait
+ * @brief waits for a child - retries if interrupted by a signal
  * 
- * @param pid The child
- * @param status Where the exit status is written, or NULL
+ * @param pid pid of the child
+ * @param status where the exit status is written or NULL
  */
 static void wait_for_child(pid_t pid, int *status) {
 
-  /* Interrupted by a signal, e.g. a terminal resize: wait again. */
+  /* interrupted by a signal like a terminal resize - wait again */
   while (waitpid(pid, status, 0) < 0 && errno == EINTR)
     ;
 }
@@ -68,18 +68,18 @@ static void wait_for_child(pid_t pid, int *status) {
 
 
 /**
- * @brief Reads from a pipe, again if a signal interrupts it
+ * @brief reads from a pipe - retries if interrupted by a signal
  * 
- * @param fd The reading end
- * @param buffer Where the data is written
- * @param size Bytes to read
- * @return true only if all the bytes have been read
+ * @param fd read end of the pipe
+ * @param buffer where the data is written
+ * @param size bytes to read
+ * @return true only if all the bytes are read
  */
 bool read_pipe(int fd, void *buffer, size_t size) {
 
   ssize_t bytes_read;
 
-  /* Interrupted by a signal, e.g. a terminal resize: read again. */
+  /* interrupted by a signal like a terminal resize - read again */
   while ((bytes_read = read(fd, buffer, size)) < 0 && errno == EINTR)
     ;
   return bytes_read == (ssize_t)size;
@@ -88,17 +88,17 @@ bool read_pipe(int fd, void *buffer, size_t size) {
 
 
 /**
- * @brief Writes to a pipe, again if a signal interrupts it. Ends the process if the write fails
+ * @brief writes to a pipe - retries if interrupted by a signal - ends the process on failure
  * 
- * @param fd The writing end
- * @param buffer The data
- * @param size Bytes to write
+ * @param fd write end of the pipe
+ * @param buffer data to write
+ * @param size bytes to write
  */
 void write_pipe(int fd, const void *buffer, size_t size) {
 
   ssize_t bytes_written;
 
-  /* Interrupted by a signal: write again. */
+  /* interrupted by a signal - write again */
   while ((bytes_written = write(fd, buffer, size)) < 0 && errno == EINTR)
     ;
   if (bytes_written != (ssize_t)size)
@@ -108,13 +108,13 @@ void write_pipe(int fd, const void *buffer, size_t size) {
 
 
 /**
- * @brief Closes one end of a pipe, and reports a failure
+ * @brief closes one end of a pipe and reports a failure
  * 
- * @param fd The descriptor to close
+ * @param fd descriptor to close
  */
 static void close_pipe(int fd) {
 
-  /* A failed close is a bug, such as a descriptor closed twice. */
+  /* failure means a bug like a descriptor closed twice */
   if (close(fd) < 0)
     perror("close");
 }
@@ -122,49 +122,49 @@ static void close_pipe(int fd) {
 
 
 /**
- * @brief Saves the score and the outcome of the round in a temporary file
+ * @brief saves the score and the outcome of the round in a temporary file
  * 
- * @param player_info State of the player
- * @param outcome How the round ended
+ * @param player_info state of the player
+ * @param outcome how the round ended
  */
 void save_round_data(struct game_info *player_info, int outcome) {
     
-  /* No error message: ncurses owns the terminal, and the parent handles a missing file. */
+  /* no error message on the ncurses screen - missing file handled by the parent */
   FILE *file = fopen("score.txt", "w");
   if (file == NULL)
     return;
 
   bool write_ok = (fprintf(file, "%d\n%d", player_info->score, outcome) >= 0);
 
-  /* fclose writes the data, so it can fail too. An incomplete file is removed. */
+  /* fclose writes the data and can fail too - incomplete file is removed */
   if (fclose(file) != 0 || !write_ok)
-    (void)remove("score.txt");  /* last resort: the parent checks what it reads */
+    (void)remove("score.txt");  /* last resort - the parent checks the content */
 }
 
 
 
 /**
- * @brief Loads what the control process has saved in the temporary file
+ * @brief loads the data saved by the control process
  * 
- * @param player_info State of the player
+ * @param player_info state of the player
  */
 void load_round_data(struct game_info *player_info){
 
-  /* No file means that the control process ended early: the round counts as lost. */
+  /* no file if the control process ended early - the round counts as lost */
   int score = player_info->score;
   int outcome = ROUND_FROG_DEAD;
 
   FILE *file = fopen("score.txt", "r");
   if (file != NULL) {
 
-    /* A field that is missing or out of range keeps its default. */
+    /* missing or invalid fields keep the default */
     int value;
     if (fscanf(file, "%d", &value) == 1)
       score = value;
     if (fscanf(file, "%d", &value) == 1 && value >= 0 && value <= 6)
       outcome = value;
 
-    /* The data is already read, and the next round rewrites the file. */
+    /* data already read - the next round rewrites the file */
     (void)fclose(file);
     (void)remove("score.txt");
   }
@@ -177,15 +177,15 @@ void load_round_data(struct game_info *player_info){
 
 
  /**
- * @brief Plays a round: creates the processes, waits for the control process and stops the others
+ * @brief plays a round - creates the processes - waits for the control process - stops the others
  * 
- * @param player_info State of the player
- * @param info_win The info bar
- * @param game_box The game area
+ * @param player_info state of the player
+ * @param info_win the info bar
+ * @param game_box the game area
  */
 void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box) {
 
-  static WINDOW *keyboard;                /* the pad the frog reads the keys from, created at the first round and kept */
+  static WINDOW *keyboard;                /* pad used by the frog to read the keys - created only once */
   if (keyboard == NULL && (keyboard = newpad(1, 1)) == NULL) {
     endwin();
     perror("newpad");
@@ -193,12 +193,12 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
   }
 
   srand(time(NULL));
-  int even_direction=(rand()%2)+1;        /* direction of the even lanes: 1 is right, 2 is left */
+  int even_direction=(rand()%2)+1;        /* direction of the even lanes - 1 right - 2 left */
 
-  int fd_entities[2];                     /* positions, from every entity to the control process */
-  int fd_signals[2];                      /* collision signals, from the control process to every entity */
-  int fd_carried[2];                      /* carried frog, from the crocodiles to the frog */
-  int fd_timer[2];                        /* time left, from the timer to the control process */
+  int fd_entities[2];                     /* positions - from the entities to the control process */
+  int fd_signals[2];                      /* collision signals - from the control process to the entities */
+  int fd_carried[2];                      /* carried frog - from the crocodiles to the frog */
+  int fd_timer[2];                        /* time left - from the timer to the control process */
 
   pid_t round_pids[PROCESS_COUNT];
   int i;
@@ -210,7 +210,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
     exit(1);
   }
 
-  /* the timer and the carried frog are read without waiting */
+  /* timer and carried frog are read without blocking */
   if (fcntl(fd_timer[0], F_SETFL, O_NONBLOCK) < 0 || fcntl(fd_carried[0], F_SETFL, O_NONBLOCK) < 0) {
     perror("fcntl");
     exit(1);
@@ -218,8 +218,8 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
 
   while (1) {
 
-    /* SIGINT and SIGTERM wait until every child is in round_children. */
-    /* Constant, valid arguments: these calls cannot fail. */
+    /* SIGINT and SIGTERM blocked until every child is in round_children */
+    /* constant arguments - these calls cannot fail */
     (void)sigemptyset(&exit_signals);
     (void)sigaddset(&exit_signals, SIGINT);
     (void)sigaddset(&exit_signals, SIGTERM);
@@ -238,15 +238,15 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
       /* child */
       else if (pid == 0) {
 
-        /* The handler is for the parent only: default signals and previous mask here. */
+        /* default signals and previous mask in the child - handler only for the parent */
         restore_default_signals();
         (void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);  /* cannot fail */
 
         switch (i) {
           /* frog */
 		      case 0: 
-            ignore_resize();               /* after a resize only the control process draws */
-            close_pipe(fd_entities[0]);    /* each child closes the ends it does not use */
+            ignore_resize();               /* only the control process draws after a resize */
+            close_pipe(fd_entities[0]);    /* close the unused pipe ends */
             close_pipe(fd_signals[1]);
             close_pipe(fd_carried[1]);
             close_pipe(fd_timer[0]);
@@ -311,14 +311,14 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
       /* parent */
       else {
         round_pids[i] = pid;
-        round_children[i] = pid;  /* the signal handler reads it */
+        round_children[i] = pid;  /* read by the signal handler */
       }
     }
 
-    /* the children are all registered: the signals can arrive */
+    /* all children registered - signals unblocked */
     (void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);  /* cannot fail */
 
-    close_pipe(fd_entities[0]);      /* the parent uses no pipe */
+    close_pipe(fd_entities[0]);      /* pipes not used by the parent */
     close_pipe(fd_entities[1]);
     close_pipe(fd_signals[0]);
     close_pipe(fd_signals[1]);
@@ -331,12 +331,12 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
 
     wait_for_child(round_pids[13], &control_status);
 
-    /* The pid is free and can be reused: the signal handler must not kill it. */
+    /* the pid can be reused - the signal handler must not kill it */
     round_children[13] = 0;
 
-    /* Kill the other children and wait for them, or they stay as zombies. */
+    /* kill and reap the other children - no zombies left */
     for (i = 0; i < PROCESS_COUNT-1; i++)
-      (void)kill(round_pids[i], SIGKILL);  /* not reaped yet: cannot fail */
+      (void)kill(round_pids[i], SIGKILL);  /* not reaped yet - cannot fail */
     for (i = 0; i < PROCESS_COUNT-1; i++) {
       round_children[i] = 0;
       wait_for_child(round_pids[i], NULL);
