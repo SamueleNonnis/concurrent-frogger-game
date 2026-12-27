@@ -144,7 +144,6 @@ struct posizione {
     int direzione;              /* 1=DESTRA - 2=SINISTRA */
     int tipo;                   /* 1=BUONO - 2=NEMICO */
     int x_immersione;           /* COORDINATA X DOVE IL COCCODRILLO NEMICO SI IMMERGERA' (SCELTA CASUALMENTE)*/
-    int intervalloProiettile;   /* VALORE INTERVALLO PER PROIETTILE DI PIANTE (RANA INTERVALLO=0)*/
 };
  
 

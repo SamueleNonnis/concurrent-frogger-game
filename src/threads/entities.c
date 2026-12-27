@@ -157,8 +157,8 @@ void* pianta(void* arg) {
 
     struct posizione pos_pianta;                                            //CONTIENE TUTTE LE INFORMAZIONI DELLA PIANTA
     int idPianta = (*((int *) arg))+2;                                      //ID DELLA PIANTA PASSATO PER ARGOMENTO
-    double startTime, currentTime, tempoTrascorso;                          //VARIABILI NECESSARIE PER TEMPORIZZARE LA GENERAZIONE DEL THREAD PROIETTILE
-    
+    int intervalloProiettile=(rand()%MAX_INTERVALLO_P)+MIN_INTERVALLO_P;    //INTERVALLO PER GENERARE PROIETTILE PIANTA
+    int waited=0;                                                           /* ms since the last projectile ended */
     
     proiettileAttivo[idPianta-10]=false;                                    //SEGNALA CHE IL PROIETTILE DELLA PIANTA NON E' ATTIVO
     
@@ -166,21 +166,16 @@ void* pianta(void* arg) {
     
     produciCoordinate(pos_pianta);                                          //SI CARICANO LE COORDINATE SUL BUFFER CONDIVISO
 
-    startTime = time(NULL);                                                 //VIENE SALVATO IL VALORE DEL TEMPO ALL'AVVIO DEL THREAD
     while(1) {
 
         while (pause_flag) {
             sleep(1);                                                       //ATTENDE FINO A QUANDO PAUSA VIENE INTERROTTA
         }
 
-        currentTime = time(NULL);                                           //SI SALVA COSTANTEMENTE IL TEMPO ATTUALE
-        tempoTrascorso = currentTime - startTime;                           //E SI CALCOLA IL TEMPO TRASCORSO
-
         produciCoordinate(pos_pianta);                                  //SI CARICANO LE NUOVE COORDINATE SUL BUFFER CONDIVISO
 
-        //SE LA PIANTA VIENE COLPITA MUORE; IL SEGNALE SI AZZERA SOLO SE INDICA ANCORA QUESTA PIANTA
-        int atteso=idPianta;
-        if(atomic_compare_exchange_strong(&segnaliCollisioni.idPiantaUccisa, &atteso, INIT_VAL)){
+        /* mancheControl clears the signal when it sees the plant hidden. */
+        if(segnaliCollisioni.idPiantaUccisa==idPianta){
             
             pos_pianta.x=HIDE;                                              //SI NASCONDE LA PIANTA DALLA MAPPA
             
@@ -191,9 +186,13 @@ void* pianta(void* arg) {
             napms((rand()%MAX_INTERVALLO_PIANTA)+MIN_INTERVALLO_PIANTA);    //SI ATTENTE UN TEMPO CASUALE PRIMA CHE LA RANA RIAPPAIA
         }
         
-        //SE IL PROIETTILE NON E' GIA' STATO SPARATO ED E' TRASCORSO L'INTERVALLO STABILITO
-        //VIENE AVVIATO IL THREAD PROIETTILE
-        if(proiettileAttivo[idPianta-10]==false && tempoTrascorso >= pos_pianta.intervalloProiettile/1000){
+        /* The plant waits its interval before every shot, counted from the end of the previous one. */
+        if(proiettileAttivo[idPianta-10])
+            waited=0;
+        else if(waited < intervalloProiettile)
+            waited+=PRINT_TIME_PIANTA;
+        else{
+            waited=0;
             //STESSO RAGIONAMENTO DEL THREAD RANA: SI ATTENDE IL PROIETTILE
             //PRECEDENTE DI QUESTO SLOT, GIA' USCITO E MAI ATTESO
             if(proiettileCreato[idPianta-10])

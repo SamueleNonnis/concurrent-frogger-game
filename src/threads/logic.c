@@ -9,7 +9,6 @@ void initRana(struct posizione *rana){
   rana->idOggetto=ID_RANA;
   rana->x=START_X_RANA;
   rana->y=START_Y_RANA;
-  rana->intervalloProiettile=0;
 }
 
 
@@ -157,9 +156,6 @@ void initTimeoutCoccodrillo(int *timeout, int flusso){
  * @param id     ID DELL'OGGETTO PIANTA DA INIZIALIZZARE
  */
 void initPianta(struct posizione *pianta, int id){
-
-  //SI DETERMINA CASUALMENTE L'INTERVALLO DI GENERAZIONE DEL PROIETTILE PIANTA
-  pianta->intervalloProiettile=(rand()%MAX_INTERVALLO_P)+MIN_INTERVALLO_P;
 
   //ARRAY CHE CONTIENE TUTTE LE POSSIBILI COORDINATE X NELLE QUALI UNA PIANTA PUO' ESSER GENERATA
   int coordinatePiante[24];
@@ -527,7 +523,7 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA]){
         {
           if(posizioni_entita[0].y == y && !segnaliCollisioni.flagPuntiProgresso[index]){
             segnaliCollisioni.flagPuntiProgresso[index]=true;
-            playerInfo.punteggio+=500;
+            playerInfo.punteggio+=1000;
           }
         }
       }
@@ -606,18 +602,17 @@ void gestoreCollisioni(struct posizione posizioni_entita[NUMERO_ENTITA]){
   for (int indice=5; indice < 8; indice++){
       if(posizioni_entita[indice].y == posizioni_entita[1].y){
         if(posizioni_entita[indice].x+2==posizioni_entita[1].x){
-
           segnaliCollisioni.idPiantaUccisa=posizioni_entita[indice].idOggetto;
           segnaliCollisioni.disattivaProiettileRana=true;
-
-          //SE LA PIANTA E' STATA COLPITA +2 PUNTI
-          if(!segnaliCollisioni.flagPuntiProgresso[11]){
-            segnaliCollisioni.flagPuntiProgresso[11]=true;
-            playerInfo.punteggio+=2000;
-          }
         }
       }
   } 
+  /* The plant has hidden itself: clear the signal and score the hit, once. */
+  if(segnaliCollisioni.idPiantaUccisa>=ID_PIANTA_1 && segnaliCollisioni.idPiantaUccisa<=ID_PIANTA_3
+     && posizioni_entita[segnaliCollisioni.idPiantaUccisa-6].x == -1){
+    segnaliCollisioni.idPiantaUccisa=INIT_VAL;
+    playerInfo.punteggio+=2000;
+  }
 
   //RANA ANNEGA SE ENTRA IN TANA GIA' CHIUSA E PERDE 2 PUNTI
   segnaliCollisioni.idTanaChiusa=rilevaTana(posizioni_entita[0]);
