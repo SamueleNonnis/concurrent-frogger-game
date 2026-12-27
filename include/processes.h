@@ -6,7 +6,7 @@
 #include <fcntl.h>
 #include <sys/prctl.h>
 
-#define NUMERO_PROCESSI 14          /*NUMERO DEI PROCESSI FIGLI AVVIATI DALLA PROCEDURA "GESTOREPROCESSI()"*/
+#define NUMERO_PROCESSI 14          /*NUMERO DEI PROCESSI FIGLI AVVIATI DALLA PROCEDURA "run_round()"*/
 
 
 /* ----------------- PROCEDURE E FUNZIONI -----------------*/
@@ -21,7 +21,6 @@ void mancheControl(int w_fd_segnali, int r_fd_coordinate, int r_fd_timerManche, 
 
 
 /* --- GESTIONE DELLA MANCHE --- */
-void gestoreProcessi(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox, WINDOW *tastiera);
 void salvaDatiFineManche(struct gameInfo *playerInfo, int statusFineManche);
 void caricaDatiFineManche(struct gameInfo *playerInfo);
 

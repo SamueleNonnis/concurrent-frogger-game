@@ -1,4 +1,4 @@
-#include "processes.h"
+#include "game.h"
 
 int main(){
 
@@ -17,8 +17,7 @@ int main(){
 
     WINDOW *infoWin=newwin(MAXY, MAXX, 0, 0);                       //CREA FINESTRA UTILIZZATA PER VISUALIZZARE INFORMAZIONI DI GIOCO
     WINDOW *gameBox=subwin(infoWin, MAXY-4, MAXX, 4, 0);            //CREA FINESTRA UTILIZZATA PER VISUALIZZARE L'AREA DI GIOCO
-    WINDOW *tastiera=newpad(1, 1);                                  //CREA IL PAD DA CUI LA RANA LEGGE I TASTI
-    if (infoWin == NULL || gameBox == NULL || tastiera == NULL) {   //SENZA FINESTRE IL GIOCO NON SI VEDE
+    if (infoWin == NULL || gameBox == NULL) {                       //SENZA FINESTRE IL GIOCO NON SI VEDE
         endwin();
         perror("ERRORE CREAZIONE FINESTRE");
         exit(1);
@@ -44,7 +43,7 @@ int main(){
                 
                 /* Drop keys pressed while no frog was reading. Cannot fail after initscr. */
                 (void)flushinp();
-                gestoreProcessi(&playerInfo, infoWin, gameBox, tastiera);     //PROCEDURA CHE AVVIA I PROCESSI ATTIVI DURANTE LA MANCHE (RANA, PIANTE, MANCHE CONTROL, TIMER)
+                run_round(&playerInfo, infoWin, gameBox);           //GIOCA UNA MANCHE: OGNI VERSIONE LA SCRIVE A MODO SUO, CON I PROCESSI O CON I THREAD
 
                 calcolaViteETane(&playerInfo);                      //CALCOLA IL PUNTEGGIO DOPO LA FINE DI OGNI MANCHE
 

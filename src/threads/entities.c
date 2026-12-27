@@ -115,7 +115,7 @@ void* rana(void* arg) {
         if(tastoPremuto==SPAZIO && proiettileAttivo[0]==false){             //SE UTENTE SPARA PROIETTILE E PROIETTILE NON E' GIA' STATO SPARATO
             //IL PROIETTILE PRECEDENTE DI QUESTO SLOT E' GIA' USCITO, PERCHE'
             //proiettileAttivo E' false, MA NON E' STATO ATTESO DA NESSUNO: SI
-            //ATTENDE QUI, COSI' gestoreThread NE TROVA AL MASSIMO UNO PER SLOT
+            //ATTENDE QUI, COSI' run_round NE TROVA AL MASSIMO UNO PER SLOT
             if(proiettileCreato[0])
                 (void)pthread_join(threadProiettile[0], NULL);              //JOINABLE E MAI ATTESO: NON PUO' FALLIRE
 
@@ -126,7 +126,7 @@ void* rana(void* arg) {
             proiettileAttivo[0]=true;
 
             //IL RITORNO VA CONTROLLATO: SEGNARE LO SLOT DOPO UNA CREAZIONE
-            //FALLITA FAREBBE ATTENDERE A gestoreThread UN HANDLE NON VALIDO
+            //FALLITA FAREBBE ATTENDERE A run_round UN HANDLE NON VALIDO
             if(pthread_create(&threadProiettile[0], NULL, proiettile, &posizioneSparo[0]) == 0)
                 proiettileCreato[0]=true;                                   //SLOT DA ATTENDERE A FINE MANCHE
             else{

@@ -9,7 +9,7 @@
 #include <semaphore.h>
 
 #define PAUSA 112                   /*TASTO 'P'- PAUSA*/
-#define NUMERO_THREADS 14           /*NUMERO DEI PROCESSI FIGLI AVVIATI DALLA PROCEDURA "gestoreThread()"*/
+#define NUMERO_THREADS 14           /*NUMERO DEI PROCESSI FIGLI AVVIATI DALLA PROCEDURA "run_round()"*/
 #define NUMERO_PROIETTILI 4         /*PROIETTILI CONTEMPORANEI: 1 DELLA RANA E 1 PER OGNUNA DELLE 3 PIANTE*/
 
 
@@ -61,9 +61,9 @@ extern struct posizione posizioneSparo[NUMERO_PROIETTILI];  //POSIZIONE DI PARTE
 extern atomic_bool termineManche;                           //VARIABILE PER SEGNALARE IL TERMINE DELLA MANCHE AI THREAD PROIETTILE
 
 /* I thread proiettile sono creati dai thread rana e pianta, non da
-   gestoreThread, quindi non stanno in threads[] e prima non erano attesi da
+   run_round, quindi non stanno in threads[] e prima non erano attesi da
    nessuno: erano detached. Qui si tiene il loro handle, per slot, cosi' che
-   gestoreThread possa attenderli prima delle destroy. Lo slot e' lo stesso di
+   run_round possa attenderli prima delle destroy. Lo slot e' lo stesso di
    proiettileAttivo: 0 la rana, 1-3 le piante. */
 extern pthread_t threadProiettile[NUMERO_PROIETTILI];       //HANDLE DEI THREAD PROIETTILE, PER ATTENDERLI A FINE MANCHE
 extern bool proiettileCreato[NUMERO_PROIETTILI];            //SLOT CON UN THREAD PROIETTILE ANCORA DA ATTENDERE
@@ -93,9 +93,5 @@ void* pianta(void* arg);
 void* proiettile(void* arg);
 void* timerManche(void* arg);
 void* mancheControl(void* arg);
-
-
-/* --- GESTIONE DELLA MANCHE --- */
-void gestoreThread(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox);
 
 #endif

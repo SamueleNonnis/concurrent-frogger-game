@@ -259,4 +259,9 @@ void initSegnaliManche(struct segnaliManche *segnaliManche);
 bool checkFinePartita(struct gameInfo playerInfo);
 void calcolaViteETane(struct gameInfo *playerInfo);
 
+
+/* --- WRITTEN BY EACH VERSION ---*/
+void run_round(struct gameInfo *playerInfo, WINDOW *infoWin, WINDOW *gameBox);
+void stop_entities(void);
+
 #endif
