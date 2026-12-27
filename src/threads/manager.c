@@ -1,4 +1,4 @@
- #include "frogger_lib.h"
+#include "threads.h"
 
 /* The terminal as the shell handed it over, taken before initscr(). */
 static struct termios modoShell;

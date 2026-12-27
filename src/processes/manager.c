@@ -1,4 +1,4 @@
- #include "frogger_lib.h"
+#include "processes.h"
 
 /* Pids of the manche children, or 0 for an empty slot. gestoreProcessi writes
    this array and the signal handler only reads it: sig_atomic_t is the type the

@@ -1,4 +1,4 @@
-#include"frogger_lib.h"
+#include "threads.h"
 
 int direzioneFlussiPari;                                            //VALORE CHE DETERMINA LA DIREZIONE DEI FLUSSI PARI
 struct posizione buffer_coordinate[BUFFER_SIZE];                    //BUFFER COORDINATE CONDIVISO 
