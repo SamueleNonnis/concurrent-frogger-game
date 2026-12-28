@@ -218,11 +218,11 @@ void draw_info(WINDOW* window, struct game_info player_info, const struct notice
     }
   }
 
-  /* dens left after this one */
-  if(player_info.dens_left-1!=1)
-    mvwprintw(window, 1, 1, "[%d DENS LEFT]", player_info.dens_left - 1);
+  /* dens left */
+  if(player_info.dens_left!=1)
+    mvwprintw(window, 1, 1, "[%d DENS LEFT]", player_info.dens_left);
   else
-    mvwprintw(window, 1, 1, "[%d DEN LEFT]", player_info.dens_left - 1);
+    mvwprintw(window, 1, 1, "[%d DEN LEFT]", player_info.dens_left);
 
   mvwprintw(window, 1, X_PLAYGROUND / 2 - 5, "[SCORE: %d]", player_info.score);
 
