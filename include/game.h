@@ -185,7 +185,7 @@ struct collision_signals {
 };
 
 
-/* optional line of the info bar */
+/* pause message of the info bar - only in the thread version */
 struct notice {
     const char *text;
     int color;

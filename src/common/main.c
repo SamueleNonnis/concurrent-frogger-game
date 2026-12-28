@@ -2,8 +2,7 @@
 
 int main(){
 
-    /* the loop tests the presence of the key before the first getch */
-    int key = ERR;
+    int key = ERR;                  /* no key pressed yet */
     struct game_info player_info;
     
     install_signal_handler();                                       /* before initscr takes the terminal */
@@ -12,7 +11,7 @@ int main(){
     noecho();
     curs_set(0);
     refresh();
-
+    
     WINDOW *info_win=newwin(MAXY, MAXX, 0, 0);                      /* info bar */
     WINDOW *game_box=subwin(info_win, MAXY-4, MAXX, 4, 0);          /* game area */
     if (info_win == NULL || game_box == NULL) {
@@ -20,7 +19,8 @@ int main(){
         perror("newwin");
         exit(1);
     }
-
+    
+    /* key is tested before the first getch */
     while (key != QUIT)
     {
         init_player_info(&player_info);
