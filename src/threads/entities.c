@@ -1,6 +1,20 @@
 #include "threads.h"
 
 /**
+ * @brief unlocks frog_mutex - runs also if the thread is cancelled while it holds it
+ * 
+ * @param arg not used
+ */
+static void unlock_frog(void *arg) {
+
+    (void)arg;  /* unused - required by pthread_cleanup_push */
+
+    unlock_mutex(&frog_mutex);
+}
+
+
+
+/**
  * @brief crocodile thread - one for each of the 8 lanes
  * 
  * @param arg struct crocodile_args - lane and direction of the even lanes
@@ -37,6 +51,7 @@ void* run_crocodile(void* arg) {
 
             if(published.carrier_lane==lane){                               /* the frog is on this crocodile */
                 lock_mutex(&frog_mutex);
+                pthread_cleanup_push(unlock_frog, NULL);                    /* buffer_put can be cancelled */
                 
                 if(crocodile.direction==DIRECTION_RIGHT)                    /* the frog moves with the crocodile */
                     move_right(&frog);
@@ -44,7 +59,7 @@ void* run_crocodile(void* arg) {
                     move_left(&frog);
                 
                 buffer_put(frog);
-                unlock_mutex(&frog_mutex);
+                pthread_cleanup_pop(1);                                     /* unlocks frog_mutex */
             } 
         }
 
@@ -102,10 +117,11 @@ void* run_frog(void* arg) {
             toggle_pause();
 
         lock_mutex(&frog_mutex);
+        pthread_cleanup_push(unlock_frog, NULL);                            /* buffer_put can be cancelled */
         move_frog(&frog, key);
         
         buffer_put(frog);
-        unlock_mutex(&frog_mutex);
+        pthread_cleanup_pop(1);                                             /* unlocks frog_mutex */
         
         if(key==SPACE && projectile_active[0]==false){                      /* one projectile at a time */
             /* last projectile of the slot ended but not joined yet */
