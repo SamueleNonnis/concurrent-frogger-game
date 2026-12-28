@@ -90,6 +90,22 @@ static int read_key(void) {
 
 
 /**
+ * @brief moves the frog and puts it in the buffer - frog_mutex is unlocked even if the thread is cancelled
+ * 
+ * @param key key pressed or ERR
+ */
+static void move_and_put_frog(int key) {
+
+    lock_mutex(&frog_mutex);
+    pthread_cleanup_push(unlock_frog, NULL);                                /* buffer_put can be cancelled */
+    move_frog(&frog, key);
+    buffer_put(frog);
+    pthread_cleanup_pop(1);                                                 /* unlocks frog_mutex */
+}
+
+
+
+/**
  * @brief frog thread
  * 
  * @param arg not used
@@ -114,12 +130,7 @@ void* run_frog(void* arg) {
         if (key == PAUSE)
             toggle_pause();
 
-        lock_mutex(&frog_mutex);
-        pthread_cleanup_push(unlock_frog, NULL);                            /* buffer_put can be cancelled */
-        move_frog(&frog, key);
-        
-        buffer_put(frog);
-        pthread_cleanup_pop(1);                                             /* unlocks frog_mutex */
+        move_and_put_frog(key);
         
         if(key==SPACE && projectile_active[0]==false){                      /* one projectile at a time */
             /* last projectile of the slot ended but not joined yet */
