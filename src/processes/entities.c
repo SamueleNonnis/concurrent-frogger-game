@@ -256,13 +256,14 @@ void run_timer(int w_fd_timer){
  * @brief control process - updates positions and collisions - draws the game - ends the round
  * 
  * @param w_fd_signals write end of the collision signals pipe
+ * @param w_fd_result write end of the round result pipe
  * @param r_fd_entities read end of the positions pipe
  * @param r_fd_timer read end of the timer pipe
  * @param player_info state of the player
  * @param info_win the info bar
  * @param game_box the game area
  */
-void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct game_info *player_info, WINDOW *info_win, WINDOW *game_box){
+void run_control(int w_fd_signals, int w_fd_result, int r_fd_entities, int r_fd_timer, struct game_info *player_info, WINDOW *info_win, WINDOW *game_box){
 
     struct entity entities[ENTITY_COUNT];
     struct collision_signals signals;
@@ -291,7 +292,8 @@ void run_control(int w_fd_signals, int r_fd_entities, int r_fd_timer, struct gam
         write_pipe(w_fd_signals,&signals,sizeof(signals));
     }
     
-    save_round_data(player_info, outcome);                                  /* read by the parent at the end of the round */
+    struct round_result result = { player_info->score, outcome };           /* read by the parent at the end of the round */
+    write_pipe(w_fd_result,&result,sizeof(result));
     
     exit(0);
 }

@@ -121,61 +121,6 @@ static void close_pipe(int fd) {
 
 
 
-/**
- * @brief saves the score and the outcome of the round in a temporary file
- * 
- * @param player_info state of the player
- * @param outcome how the round ended
- */
-void save_round_data(struct game_info *player_info, int outcome) {
-    
-  /* no error message on the ncurses screen - missing file handled by the parent */
-  FILE *file = fopen("score.txt", "w");
-  if (file == NULL)
-    return;
-
-  bool write_ok = (fprintf(file, "%d\n%d", player_info->score, outcome) >= 0);
-
-  /* fclose writes the data and can fail too - incomplete file is removed */
-  if (fclose(file) != 0 || !write_ok)
-    (void)remove("score.txt");  /* last resort - the parent checks the content */
-}
-
-
-
-/**
- * @brief loads the data saved by the control process
- * 
- * @param player_info state of the player
- */
-void load_round_data(struct game_info *player_info){
-
-  /* no file if the control process ended early - the round counts as lost */
-  int score = player_info->score;
-  int outcome = ROUND_FROG_DEAD;
-
-  FILE *file = fopen("score.txt", "r");
-  if (file != NULL) {
-
-    /* missing or invalid fields keep the default */
-    int value;
-    if (fscanf(file, "%d", &value) == 1)
-      score = value;
-    if (fscanf(file, "%d", &value) == 1 && value >= 0 && value <= 6)
-      outcome = value;
-
-    /* data already read - the next round rewrites the file */
-    (void)fclose(file);
-    (void)remove("score.txt");
-  }
-
-  player_info->score=score;
-
-  set_round_outcome(&player_info->round_end, outcome);
-}
-
-
-
  /**
  * @brief plays a round - creates the processes - waits for the control process - stops the others
  * 
@@ -199,13 +144,14 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
   int fd_signals[2];                      /* collision signals - from the control process to the entities */
   int fd_carried[2];                      /* carried frog - from the crocodiles to the frog */
   int fd_timer[2];                        /* time left - from the timer to the control process */
+  int fd_result[2];                       /* round result - from the control process to the parent */
 
   pid_t round_pids[PROCESS_COUNT];
   int i;
 
   sigset_t exit_signals, previous_mask;
 
-  if (pipe(fd_entities) < 0 || pipe(fd_signals) < 0 || pipe(fd_carried) < 0 || pipe(fd_timer) < 0) {
+  if (pipe(fd_entities) < 0 || pipe(fd_signals) < 0 || pipe(fd_carried) < 0 || pipe(fd_timer) < 0 || pipe(fd_result) < 0) {
     perror("pipe");
     exit(1);
   }
@@ -251,6 +197,8 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
             close_pipe(fd_carried[1]);
             close_pipe(fd_timer[0]);
             close_pipe(fd_timer[1]);
+            close_pipe(fd_result[0]);
+            close_pipe(fd_result[1]);
 
             run_frog(fd_entities[1], fd_signals[0], fd_carried[0], keyboard);
 			      break;
@@ -263,6 +211,8 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
             close_pipe(fd_signals[1]);
             close_pipe(fd_timer[0]);
             close_pipe(fd_timer[1]);
+            close_pipe(fd_result[0]);
+            close_pipe(fd_result[1]);
 
             run_crocodile(fd_entities[1], fd_carried[1], fd_signals[0], i, even_direction);
 			      break;  
@@ -275,6 +225,8 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
             close_pipe(fd_carried[1]);
             close_pipe(fd_timer[0]);
             close_pipe(fd_timer[1]);
+            close_pipe(fd_result[0]);
+            close_pipe(fd_result[1]);
 
             run_plant(fd_entities[1], fd_signals[0], i+2);
 			      break;  
@@ -288,6 +240,8 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
             close_pipe(fd_carried[0]);
             close_pipe(fd_carried[1]);
             close_pipe(fd_timer[0]);
+            close_pipe(fd_result[0]);
+            close_pipe(fd_result[1]);
 
             run_timer(fd_timer[1]);
 			      break;  
@@ -299,8 +253,9 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
             close_pipe(fd_timer[1]);
             close_pipe(fd_carried[0]);
             close_pipe(fd_carried[1]);
+            close_pipe(fd_result[0]);
 
-            run_control(fd_signals[1], fd_entities[0], fd_timer[0], player_info, info_win, game_box);
+            run_control(fd_signals[1], fd_result[1], fd_entities[0], fd_timer[0], player_info, info_win, game_box);
 			      break; 
     
 		      default: 
@@ -326,6 +281,7 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
     close_pipe(fd_carried[1]);
     close_pipe(fd_timer[0]);
     close_pipe(fd_timer[1]);
+    close_pipe(fd_result[1]);        /* without this close the read below could wait forever */
 
     int control_status=INIT_VAL;   
 
@@ -342,7 +298,16 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
       wait_for_child(round_pids[i], NULL);
     }
 
-    load_round_data(player_info);
+    /* nothing to read if the control process ended early - the round counts as lost */
+    struct round_result result;
+    if (!read_pipe(fd_result[0], &result, sizeof(result))) {
+      result.score = player_info->score;
+      result.outcome = ROUND_FROG_DEAD;
+    }
+    close_pipe(fd_result[0]);
+
+    player_info->score = result.score;
+    set_round_outcome(&player_info->round_end, result.outcome);
 
     break;
   }
