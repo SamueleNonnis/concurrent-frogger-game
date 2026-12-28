@@ -24,8 +24,6 @@ void* run_crocodile(void* arg) {
     const struct crocodile_args *args = arg;
     int lane = args->lane;
     
-    srand((unsigned int)(uintptr_t)&arg);                                   /* seed from the address of the parameter */
-                                                 
     struct entity crocodile;
     bool diving=false;                                                      /* true while it dives */
     int i=0, delay;                                                         /* dive step and delay between two moves */
@@ -154,8 +152,6 @@ void* run_frog(void* arg) {
  */
 void* run_plant(void* arg) {
     
-    srand((unsigned int)(uintptr_t)&arg);                                   /* seed from the address of the parameter */
-
     struct entity plant;
     int plant_id = (*((int *) arg))+2;
     int shot_delay=(rand()%PLANT_SHOT_DELAY_RANGE)+PLANT_SHOT_DELAY_MIN;    /* delay before each shot in ms */
