@@ -56,12 +56,11 @@ static void ignore_resize() {
  * @brief waits for a child - retries if interrupted by a signal
  * 
  * @param pid pid of the child
- * @param status where the exit status is written or NULL
  */
-static void wait_for_child(pid_t pid, int *status) {
+static void wait_for_child(pid_t pid) {
 
   /* interrupted by a signal like a terminal resize - wait again */
-  while (waitpid(pid, status, 0) < 0 && errno == EINTR)
+  while (waitpid(pid, NULL, 0) < 0 && errno == EINTR)
     ;
 }
 
@@ -162,153 +161,146 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
     exit(1);
   }
 
-  while (1) {
+  /* SIGINT and SIGTERM blocked until every child is in round_children */
+  /* constant arguments - these calls cannot fail */
+  (void)sigemptyset(&exit_signals);
+  (void)sigaddset(&exit_signals, SIGINT);
+  (void)sigaddset(&exit_signals, SIGTERM);
+  (void)sigprocmask(SIG_BLOCK, &exit_signals, &previous_mask);
 
-    /* SIGINT and SIGTERM blocked until every child is in round_children */
-    /* constant arguments - these calls cannot fail */
-    (void)sigemptyset(&exit_signals);
-    (void)sigaddset(&exit_signals, SIGINT);
-    (void)sigaddset(&exit_signals, SIGTERM);
-    (void)sigprocmask(SIG_BLOCK, &exit_signals, &previous_mask);
+  for (i = 0; i < PROCESS_COUNT; i++)
+    round_children[i] = 0;
 
-    for (i = 0; i < PROCESS_COUNT; i++)
-      round_children[i] = 0;
+  for (i = 0; i < PROCESS_COUNT; i++) {
+    pid_t pid = fork();
 
-    for (i = 0; i < PROCESS_COUNT; i++) {
-      pid_t pid = fork();
+    if (pid < 0) {
+      perror("fork");
+      exit(1);
+    } 
+    /* child */
+    else if (pid == 0) {
 
-      if (pid < 0) {
-        perror("fork");
-        exit(1);
+      /* default signals and previous mask in the child - handler only for the parent */
+      restore_default_signals();
+      (void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);  /* cannot fail */
+
+      switch (i) {
+        /* frog */
+        case 0: 
+          ignore_resize();               /* only the control process draws after a resize */
+          close_pipe(fd_entities[0]);    /* close the unused pipe ends */
+          close_pipe(fd_signals[1]);
+          close_pipe(fd_carried[1]);
+          close_pipe(fd_timer[0]);
+          close_pipe(fd_timer[1]);
+          close_pipe(fd_result[0]);
+          close_pipe(fd_result[1]);
+
+          run_frog(fd_entities[1], fd_signals[0], fd_carried[0], keyboard);
+          break;
+
+        /* crocodiles */
+        case 1: case 2: case 3: case 4:
+        case 5: case 6: case 7: case 8:
+          close_pipe(fd_entities[0]);
+          close_pipe(fd_carried[0]);
+          close_pipe(fd_signals[1]);
+          close_pipe(fd_timer[0]);
+          close_pipe(fd_timer[1]);
+          close_pipe(fd_result[0]);
+          close_pipe(fd_result[1]);
+
+          run_crocodile(fd_entities[1], fd_carried[1], fd_signals[0], i, even_direction);
+          break;  
+
+        /* plants */
+        case 9: case 10: case 11:
+          close_pipe(fd_entities[0]);
+          close_pipe(fd_signals[1]);
+          close_pipe(fd_carried[0]);
+          close_pipe(fd_carried[1]);
+          close_pipe(fd_timer[0]);
+          close_pipe(fd_timer[1]);
+          close_pipe(fd_result[0]);
+          close_pipe(fd_result[1]);
+
+          run_plant(fd_entities[1], fd_signals[0], i+2);
+          break;  
+
+        /* timer */
+        case 12:
+          close_pipe(fd_entities[0]);
+          close_pipe(fd_entities[1]);
+          close_pipe(fd_signals[0]);
+          close_pipe(fd_signals[1]);
+          close_pipe(fd_carried[0]);
+          close_pipe(fd_carried[1]);
+          close_pipe(fd_timer[0]);
+          close_pipe(fd_result[0]);
+          close_pipe(fd_result[1]);
+
+          run_timer(fd_timer[1]);
+          break;  
+
+        /* control */
+        case 13:
+          close_pipe(fd_signals[0]);
+          close_pipe(fd_entities[1]);
+          close_pipe(fd_timer[1]);
+          close_pipe(fd_carried[0]);
+          close_pipe(fd_carried[1]);
+          close_pipe(fd_result[0]);
+
+          run_control(fd_signals[1], fd_result[1], fd_entities[0], fd_timer[0], player_info, info_win, game_box);
+          break; 
+
+        default: 
+          break; 
       } 
-      /* child */
-      else if (pid == 0) {
 
-        /* default signals and previous mask in the child - handler only for the parent */
-        restore_default_signals();
-        (void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);  /* cannot fail */
-
-        switch (i) {
-          /* frog */
-		      case 0: 
-            ignore_resize();               /* only the control process draws after a resize */
-            close_pipe(fd_entities[0]);    /* close the unused pipe ends */
-            close_pipe(fd_signals[1]);
-            close_pipe(fd_carried[1]);
-            close_pipe(fd_timer[0]);
-            close_pipe(fd_timer[1]);
-            close_pipe(fd_result[0]);
-            close_pipe(fd_result[1]);
-
-            run_frog(fd_entities[1], fd_signals[0], fd_carried[0], keyboard);
-			      break;
-
-          /* crocodiles */
-		      case 1: case 2: case 3: case 4:
-		      case 5: case 6: case 7: case 8:
-            close_pipe(fd_entities[0]);
-            close_pipe(fd_carried[0]);
-            close_pipe(fd_signals[1]);
-            close_pipe(fd_timer[0]);
-            close_pipe(fd_timer[1]);
-            close_pipe(fd_result[0]);
-            close_pipe(fd_result[1]);
-
-            run_crocodile(fd_entities[1], fd_carried[1], fd_signals[0], i, even_direction);
-			      break;  
-
-          /* plants */
-		      case 9: case 10: case 11:
-            close_pipe(fd_entities[0]);
-            close_pipe(fd_signals[1]);
-            close_pipe(fd_carried[0]);
-            close_pipe(fd_carried[1]);
-            close_pipe(fd_timer[0]);
-            close_pipe(fd_timer[1]);
-            close_pipe(fd_result[0]);
-            close_pipe(fd_result[1]);
-
-            run_plant(fd_entities[1], fd_signals[0], i+2);
-			      break;  
-
-          /* timer */
-		      case 12:
-            close_pipe(fd_entities[0]);
-            close_pipe(fd_entities[1]);
-            close_pipe(fd_signals[0]);
-            close_pipe(fd_signals[1]);
-            close_pipe(fd_carried[0]);
-            close_pipe(fd_carried[1]);
-            close_pipe(fd_timer[0]);
-            close_pipe(fd_result[0]);
-            close_pipe(fd_result[1]);
-
-            run_timer(fd_timer[1]);
-			      break;  
-
-          /* control */
-          case 13:
-            close_pipe(fd_signals[0]);
-            close_pipe(fd_entities[1]);
-            close_pipe(fd_timer[1]);
-            close_pipe(fd_carried[0]);
-            close_pipe(fd_carried[1]);
-            close_pipe(fd_result[0]);
-
-            run_control(fd_signals[1], fd_result[1], fd_entities[0], fd_timer[0], player_info, info_win, game_box);
-			      break; 
-    
-		      default: 
-			      break; 
-		    } 
-
-      }
-      /* parent */
-      else {
-        round_pids[i] = pid;
-        round_children[i] = pid;  /* read by the signal handler */
-      }
     }
-
-    /* all children registered - signals unblocked */
-    (void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);  /* cannot fail */
-
-    close_pipe(fd_entities[0]);      /* pipes not used by the parent */
-    close_pipe(fd_entities[1]);
-    close_pipe(fd_signals[0]);
-    close_pipe(fd_signals[1]);
-    close_pipe(fd_carried[0]);
-    close_pipe(fd_carried[1]);
-    close_pipe(fd_timer[0]);
-    close_pipe(fd_timer[1]);
-    close_pipe(fd_result[1]);        /* without this close the read below could wait forever */
-
-    int control_status=INIT_VAL;   
-
-    wait_for_child(round_pids[13], &control_status);
-
-    /* the pid can be reused - the signal handler must not kill it */
-    round_children[13] = 0;
-
-    /* kill and reap the other children - no zombies left */
-    for (i = 0; i < PROCESS_COUNT-1; i++)
-      (void)kill(round_pids[i], SIGKILL);  /* not reaped yet - cannot fail */
-    for (i = 0; i < PROCESS_COUNT-1; i++) {
-      round_children[i] = 0;
-      wait_for_child(round_pids[i], NULL);
+    /* parent */
+    else {
+      round_pids[i] = pid;
+      round_children[i] = pid;  /* read by the signal handler */
     }
-
-    /* nothing to read if the control process ended early - the round counts as lost */
-    struct round_result result;
-    if (!read_pipe(fd_result[0], &result, sizeof(result))) {
-      result.score = player_info->score;
-      result.outcome = ROUND_FROG_DEAD;
-    }
-    close_pipe(fd_result[0]);
-
-    player_info->score = result.score;
-    set_round_outcome(&player_info->round_end, result.outcome);
-
-    break;
   }
+
+  /* all children registered - signals unblocked */
+  (void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);  /* cannot fail */
+
+  close_pipe(fd_entities[0]);      /* pipes not used by the parent */
+  close_pipe(fd_entities[1]);
+  close_pipe(fd_signals[0]);
+  close_pipe(fd_signals[1]);
+  close_pipe(fd_carried[0]);
+  close_pipe(fd_carried[1]);
+  close_pipe(fd_timer[0]);
+  close_pipe(fd_timer[1]);
+  close_pipe(fd_result[1]);        /* without this close the read below could wait forever */
+
+  wait_for_child(round_pids[13]);  /* the control process ends the round */
+
+  /* the pid can be reused - the signal handler must not kill it */
+  round_children[13] = 0;
+
+  /* kill and reap the other children - no zombies left */
+  for (i = 0; i < PROCESS_COUNT-1; i++)
+    (void)kill(round_pids[i], SIGKILL);  /* not reaped yet - cannot fail */
+  for (i = 0; i < PROCESS_COUNT-1; i++) {
+    round_children[i] = 0;
+    wait_for_child(round_pids[i]);
+  }
+
+  /* nothing to read if the control process ended early - the round counts as lost */
+  struct round_result result;
+  if (!read_pipe(fd_result[0], &result, sizeof(result))) {
+    result.score = player_info->score;
+    result.outcome = ROUND_FROG_DEAD;
+  }
+  close_pipe(fd_result[0]);
+
+  player_info->score = result.score;
+  set_round_outcome(&player_info->round_end, result.outcome);
 }

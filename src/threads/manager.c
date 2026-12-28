@@ -123,75 +123,70 @@ void run_round(struct game_info *player_info, WINDOW *info_win, WINDOW *game_box
 
   init_thread_data();
 
-  while (1) {
-    
-    for (int i = 0; i < THREAD_COUNT; i++) {
+  for (int i = 0; i < THREAD_COUNT; i++) {
 
-      switch (i) {
+    switch (i) {
 
-        /* frog */
-        case 0:
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_frog, NULL), "pthread_create frog");
-          break;
+      /* frog */
+      case 0:
+        exit_on_pthread_error(pthread_create(&threads[i], NULL, run_frog, NULL), "pthread_create frog");
+        break;
 
-        /* crocodiles */
-        case 1: case 2: case 3: case 4:
-        case 5: case 6: case 7: case 8:
-          crocodiles[i-1]=(struct crocodile_args){ i, even_direction };
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_crocodile, &crocodiles[i-1]), "pthread_create crocodile");
-          break;
+      /* crocodiles */
+      case 1: case 2: case 3: case 4:
+      case 5: case 6: case 7: case 8:
+        crocodiles[i-1]=(struct crocodile_args){ i, even_direction };
+        exit_on_pthread_error(pthread_create(&threads[i], NULL, run_crocodile, &crocodiles[i-1]), "pthread_create crocodile");
+        break;
 
-        /* plants */
-        case 9: case 10: case 11:
-          plant_indexes[i-9]=i;
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_plant, (void*)&plant_indexes[i-9]), "pthread_create plant");
-          break;
+      /* plants */
+      case 9: case 10: case 11:
+        plant_indexes[i-9]=i;
+        exit_on_pthread_error(pthread_create(&threads[i], NULL, run_plant, (void*)&plant_indexes[i-9]), "pthread_create plant");
+        break;
 
-        /* timer */
-        case 12:
-          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_timer, NULL), "pthread_create timer");
-          break;
-          
-        /* control */
-        case 13:
-            exit_on_pthread_error(pthread_create(&threads[i], NULL, run_control, &control), "pthread_create control");
-          break;
-      }
+      /* timer */
+      case 12:
+        exit_on_pthread_error(pthread_create(&threads[i], NULL, run_timer, NULL), "pthread_create timer");
+        break;
+
+      /* control */
+      case 13:
+          exit_on_pthread_error(pthread_create(&threads[i], NULL, run_control, &control), "pthread_create control");
+        break;
     }
-
-    /* threads not joined yet - join and cancel cannot fail */
-    (void)pthread_join(threads[THREAD_COUNT-1], NULL);  /* the control thread ends the round */
-    for (int i = 0; i < THREAD_COUNT-1; i++) {
-      (void)pthread_cancel(threads[i]);
-    }
-
-    /* deferred cancellation - join before destroying the shared data */
-    for (int i = 0; i < THREAD_COUNT-1; i++) {
-      report_pthread_error(pthread_join(threads[i], NULL), "pthread_join");
-    }
-
-    /* projectiles last - no thread can create new ones - some may wait on a full buffer */
-    for (int i = 0; i < PROJECTILE_COUNT; i++) {
-      if (projectile_joinable[i]) {
-        (void)pthread_cancel(projectile_threads[i]);  /* not joined yet - cannot fail */
-        report_pthread_error(pthread_join(projectile_threads[i], NULL), "pthread_join projectile");
-        projectile_joinable[i]=false;
-      }
-    }
-
-    /* round threads all ended - SIGWINCH back to this thread */
-    mask_sigwinch(SIG_UNBLOCK);
-
-    report_pthread_error(pthread_mutex_destroy(&mutex), "pthread_mutex_destroy");
-    report_pthread_error(pthread_mutex_destroy(&frog_mutex), "pthread_mutex_destroy");
-    report_pthread_error(pthread_mutex_destroy(&pause_mutex), "pthread_mutex_destroy");
-    if (sem_destroy(&empty) < 0)
-      perror("sem_destroy");
-    if (sem_destroy(&full) < 0)
-      perror("sem_destroy");
-
-    break;
   }
+
+  /* threads not joined yet - join and cancel cannot fail */
+  (void)pthread_join(threads[THREAD_COUNT-1], NULL);  /* the control thread ends the round */
+  for (int i = 0; i < THREAD_COUNT-1; i++) {
+    (void)pthread_cancel(threads[i]);
+  }
+
+  /* deferred cancellation - join before destroying the shared data */
+  for (int i = 0; i < THREAD_COUNT-1; i++) {
+    report_pthread_error(pthread_join(threads[i], NULL), "pthread_join");
+  }
+
+  /* projectiles last - no thread can create new ones - some may wait on a full buffer */
+  for (int i = 0; i < PROJECTILE_COUNT; i++) {
+    if (projectile_joinable[i]) {
+      (void)pthread_cancel(projectile_threads[i]);  /* not joined yet - cannot fail */
+      report_pthread_error(pthread_join(projectile_threads[i], NULL), "pthread_join projectile");
+      projectile_joinable[i]=false;
+    }
+  }
+
+  /* round threads all ended - SIGWINCH back to this thread */
+  mask_sigwinch(SIG_UNBLOCK);
+
+  report_pthread_error(pthread_mutex_destroy(&mutex), "pthread_mutex_destroy");
+  report_pthread_error(pthread_mutex_destroy(&frog_mutex), "pthread_mutex_destroy");
+  report_pthread_error(pthread_mutex_destroy(&pause_mutex), "pthread_mutex_destroy");
+  if (sem_destroy(&empty) < 0)
+    perror("sem_destroy");
+  if (sem_destroy(&full) < 0)
+    perror("sem_destroy");
 }
 
 
