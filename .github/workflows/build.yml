@@ -1,0 +1,25 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install ncurses
+        run: sudo apt-get update && sudo apt-get install -y libncurses-dev
+
+      - name: Build both versions without warnings
+        run: make CC="gcc -Werror"
+
+      - name: Build with the sanitizers without warnings
+        run: make asan ubsan tsan CC="gcc -Werror"
